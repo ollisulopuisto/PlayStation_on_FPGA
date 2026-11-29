@@ -583,7 +583,7 @@ class Gen:
         if k == 'assign':
             self.assign(a[2], a[3], guards, a[1] == ':=')
         elif k in ('incdec', 'opassign'):
-            op = ('+' if a[1] == '++' else '-') if k == 'incdec' else a[1][0]
+            op = ('+' if a[1] == '++' else '-') if k == 'incdec' else a[1][:-1]
             rhs = ('num', '1') if k == 'incdec' else a[3]
             self.assign(a[2], ('chain', [a[2], rhs], [op]), guards, True)
         elif k in ('always', 'common'):
