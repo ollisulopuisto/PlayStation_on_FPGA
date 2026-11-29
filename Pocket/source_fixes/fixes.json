@@ -5,7 +5,7 @@
     {
       "id": "F1",
       "file": "PlayStation_core.sflp",
-      "upstream_sha256": "1e08033f78c2446294d08df5a8fb797ed16024f9fa137fe8a533e089ec2b5c49",
+      "upstream_sha256": "25c417a46a3068e9d3624caaa8beb8730b812cf6b37401479d35d7f30b1ff7d7",
       "class": "A",
       "reason": "output file_adrs<32> is declared twice in one interface (lines 114 and 116, identical). Drop the second copy.",
       "evidence": "d2bf610 (2025-05-15) added the second declaration; both are byte-identical.",
@@ -15,7 +15,7 @@
     {
       "id": "F7",
       "file": "PlayStation_core.sflp",
-      "upstream_sha256": "1e08033f78c2446294d08df5a8fb797ed16024f9fa137fe8a533e089ec2b5c49",
+      "upstream_sha256": "25c417a46a3068e9d3624caaa8beb8730b812cf6b37401479d35d7f30b1ff7d7",
       "class": "B",
       "reason": "Line 757 'else : read_io_wait.do();' names a stage task without generate; it is the only such statement in all sources. The two sibling branches (747, 755) use 'generate read_io_wait.do();', and only that stage acknowledges this CPU read, so a no-op would leave the CPU waiting. Interpreted as generate.",
       "evidence": "Present since 93fbb63 (2021, PSX_core rename); rg over all *.sflp finds no other bare stage-task call. The native meaning of the bare form is not recorded locally.",
@@ -35,7 +35,7 @@
     {
       "id": "F3",
       "file": "DMA_CDR.sflp",
-      "upstream_sha256": "0e23c85595c76dad3dac90bdc2afccf056de2ada40f7a3e750033c732e307a14",
+      "upstream_sha256": "5c2910999c45a3457c7a0888fee4c8f34eb2cc9442afc5c23c9556e31f874384",
       "class": "A",
       "reason": "dbg32 = dbg32_reg; is left over after 3fa770f renamed DMA_CDR's dbg32/dbg32_reg to dbg/dbg_reg. PlayStation_core reads cdr.dbg32 from CDROM_controller, not from DMA_CDR.",
       "evidence": "3fa770f diff: -output dbg32<32>; -reg_wr dbg32_reg<32>; +output dbg<32>; +reg_wr dbg_reg<32>. PlayStation_core.sflp:113 'CDROM_controller cdr;', :173 'dbg32 = cdr.dbg32'.",
@@ -111,6 +111,33 @@
       "evidence": "PAD_controller.sflp:175-185 (st1: parp := 1; goto st2), :198-215 (st2). Q-L1-13 round 2: equiv_sim unpatched vs patched, 60,000 cycles, probes data_buf[256], parp, bufcount: PASS; module synthesis 1,770 -> 342 self ALUTs.",
       "old": "\t\t\tif(data_buf[parp]==0x41){\n",
       "new": "\t\t\tif(data_buf[1]==0x41){\n"
+    },
+    {
+      "id": "F9",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "cdf52cca139b251d174fac07f0e85f1e29ac70d16d7836f66042e91a7e0d4a37",
+      "class": "A",
+      "reason": "sflc does not parse '>>=' compound shift assignment; expand 'trans_count >>= 1;' to 'trans_count := trans_count >> 1;'.",
+      "old": "\t\t\t\t\tif(^run_chain.do) trans_count >>= 1;\n",
+      "new": "\t\t\t\t\tif(^run_chain.do) trans_count := trans_count >> 1;\n"
+    },
+    {
+      "id": "F3b",
+      "file": "DMA_CDR.sflp",
+      "upstream_sha256": "5c2910999c45a3457c7a0888fee4c8f34eb2cc9442afc5c23c9556e31f874384",
+      "class": "A",
+      "reason": "Upstream 698e482 added '& ^gpu_busy' to st_write without declaring gpu_busy in DMA_CDR or wiring it in PlayStation_core.",
+      "old": "\t\tstate st_write if(wram_ack & ^gpu_busy){\n",
+      "new": "\t\tstate st_write if(wram_ack){ // F3b: gpu_busy undeclared/unwired upstream\n"
+    },
+    {
+      "id": "F10",
+      "file": "DMA_OTC.sflp",
+      "upstream_sha256": "c31109d0fbb6ffef8371a45a560fa951152b31ec451eb90f427a638db885faa1",
+      "class": "A",
+      "reason": "Upstream 698e482 added 'if(^gpu_busy)' to st1 without declaring gpu_busy in DMA_OTC or wiring it in PlayStation_core.",
+      "old": "\t\tstate st1 if(^gpu_busy){\n",
+      "new": "\t\tstate st1 { // F10: gpu_busy undeclared/unwired upstream\n"
     }
   ],
   "extra_files": [
