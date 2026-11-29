@@ -85,8 +85,14 @@ class CompilerTests(unittest.TestCase):
                  'ram_320x240x15', 'ram_8x2352']
         for name in names:
             with self.subTest(module=name):
+                src = ROOT/(name+'.sflp')
+                if name == 'DMA_OTC':
+                    # Upstream 698e482 references undeclared gpu_busy (repaired by fixes.json F10).
+                    src = self.build/(name+'.sflp')
+                    src.write_bytes((ROOT/(name+'.sflp')).read_bytes().replace(
+                        b'state st1 if(^gpu_busy){', b'state st1 { // F10'))
                 out = self.build/(name+'.sv')
-                out.write_text(sflc.translate(ROOT/(name+'.sflp'), assertions=True))
+                out.write_text(sflc.translate(src, assertions=True))
                 subprocess.run(['iverilog', '-g2012', '-s', name, '-t', 'null', str(out)],
                                check=True, capture_output=True, text=True, timeout=30)
 
