@@ -1,3 +1,11 @@
+## 2026-12-15 - Catch stale Pocket build-prep source pins early
+
+The merged #17 description recorded four stale inputs that blocked default
+project preparation. The local test runs the production patcher on the two
+committed Pocket top inputs and checks all seven copied-input pins without
+Quartus or a template download. It flags the original core and three JTAG
+mismatches on the pre-fix revision and passes on master. Tests only.
+
 ## 2026-11-10 - Fast-path macro replacement with targeted regex in sflp_parse.preprocess
 **Learning:** In SFL+ preprocessor passes (`sflp_parse.preprocess`), defining any macro in a file (via `#define` or `%d`) previously forced every subsequent line to execute `RE_WORD.sub(lambda mm: macros.get(mm.group(), mm.group()), line)`. This executed a generic word-splitting regex on thousands of lines and invoked a Python lambda on tens of thousands of irrelevant words (e.g. >23,000 words in `drawPoly.sflp`), even though >90% of lines contained no macro identifiers. Adding a fast-path substring check (`any(m in line for m in macros)`) and compiling a targeted word-boundary pattern matching only declared macro names (`\b(?:...)\b`) reduces preprocessing latency across macro-bearing files by ~57–63% (e.g. `drawPoly.sflp` 3.91ms -> 1.44ms, t=89.72; `R3000A.sflp` 6.04ms -> 2.61ms, t=195.93; `dsp_ch.sflp` 2.34ms -> 0.99ms, t=86.07; all p < 0.0001) while preserving exact macro substitution semantics.
 **Action:** When performing macro expansion across lines of source files, use a quick substring membership check before evaluating regular expressions, and compile a targeted word pattern matching only the active macro keys instead of evaluating every word token in the language.
