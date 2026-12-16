@@ -23,6 +23,14 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def package(rbf: Path, output: Path, build_commit: str) -> Path:
     rbf = rbf.resolve()
     output = output.resolve()
@@ -86,16 +94,16 @@ def package(rbf: Path, output: Path, build_commit: str) -> Path:
 
     report = {
         "quartus_rbf": str(rbf),
-        "quartus_rbf_sha256": hashlib.sha256(rbf.read_bytes()).hexdigest(),
+        "quartus_rbf_sha256": sha256_file(rbf),
         "quartus_rbf_bytes": rbf.stat().st_size,
-        "rbf_r_sha256": hashlib.sha256(converted.read_bytes()).hexdigest(),
+        "rbf_r_sha256": sha256_file(converted),
         "rbf_r_bytes": converted.stat().st_size,
         "converter": "tools/pocket/convert_rbf_r.py",
         "converter_sha256": hashlib.sha256(Path(__file__).with_name("convert_rbf_r.py").read_bytes()).hexdigest(),
         "build_commit": build_commit,
         "quartus": "Quartus Prime Lite 25.1std.0 Build 1129",
         "package": archive.name,
-        "package_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "package_sha256": sha256_file(archive),
     }
     write_json(output / "diagnostic_package_manifest.json", report)
     return archive

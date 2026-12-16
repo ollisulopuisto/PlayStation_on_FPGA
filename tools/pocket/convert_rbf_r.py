@@ -15,9 +15,15 @@ def convert(source: Path, destination: Path) -> None:
     destination = destination.resolve()
     if source == destination:
         raise ValueError("input and output paths must be different")
-    data = source.read_bytes()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(data.translate(BIT_REVERSE))
+    if destination.exists() and destination.samefile(source):
+        # Differently named paths can share an inode. Read first in that case.
+        destination.write_bytes(source.read_bytes().translate(BIT_REVERSE))
+        return
+    with source.open("rb") as src:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("wb") as dst:
+            for block in iter(lambda: src.read(1024 * 1024), b""):
+                dst.write(block.translate(BIT_REVERSE))
 
 
 def main() -> int:
