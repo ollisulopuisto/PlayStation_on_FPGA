@@ -33,3 +33,11 @@
 ## 2026-11-07 - Re-sweep: still no measurable targets
 **Learning:** Full `run_tests.py` is ~1.9s, of which ~1.75s is iverilog/vvp subprocess wait; all sflc/sflp_parse Python together is ~0.2s, so there is nothing left to win there. Remaining RTL loops (fabric arbiter, sdram128 gather, spu_dsp_shared voice loop) are real logic, not avoidable work. `diagnostic_core.sv` and `ram_320x240x15_dp.sv` are trivial; their sim time is all testbench. On Ubuntu 22.04's Icarus 11, `tb_sdram128_*`, `tb_i2s_cdc` and the audio benches fail to parse because they need Icarus 13. `tb_spu_shared`/`tb_psx_boot` also need the generated `PlayStation_core.sv` from the proprietary SFL flow.
 **Action:** Report NO_TARGETS_LEFT unless new code lands. Re-checking the SPU/SDRAM RTL first needs Icarus 13 and the generated core sources.
+
+## 2026-12-16 - Bound Pocket diagnostic packaging memory
+
+Stream the conversion of ordinary RBF files and the three large manifest
+hashes. On a synthetic 16 MiB RBF, median peak RSS was 48,138 to 17,778 KiB
+across six paired processes, with identical contents across all ZIP members.
+The converter source and resulting archive digests still describe the actual
+files. Existing hard-link aliases retain the prior read-before-write path.
