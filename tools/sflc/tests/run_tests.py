@@ -50,6 +50,23 @@ class CompilerTests(unittest.TestCase):
             with self.subTest(path=path.relative_to(ROOT)):
                 sflp_parse.parse_file(path, ())
 
+    def test_lex_rejects_first_invalid_character_without_skipping(self):
+        for lines, message in [
+            (['$ a'], "line 1: bad character '$'"),
+            (['a <<=', '', ' b$ @'], "line 3: bad character '$'"),
+            (['a', 'b$'], "line 2: bad character '$'"),
+            (['a', 'b\r'], "line 2: bad character '\\r'"),
+        ]:
+            with self.subTest(lines=lines):
+                with self.assertRaises(SyntaxError) as error:
+                    sflp_parse.lex(lines)
+                self.assertEqual(str(error.exception), message)
+        self.assertEqual([(t.kind, t.val, t.line) for t in sflp_parse.lex(
+            ['a <<= 1', '', '"$"'])], [
+                ('name', 'a', 1), ('op', '<<=', 1), ('num', '1', 1),
+                ('str', '"$"', 3), ('eof', None, 3),
+            ])
+
     def test_02_sequential_behavior(self):
         result = self.simulate('tb_sequential', {'sequential': sflc.translate(
             ROOT/'tools/sflc/tests/sequential.sflp', assertions=True)},

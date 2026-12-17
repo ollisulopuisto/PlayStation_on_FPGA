@@ -114,7 +114,8 @@ TOKEN_RE = re.compile(
     r'|(?P<num>[0-9]+)'
     r'|(?P<name>[A-Za-z_][A-Za-z0-9_]*)'
     r'|(?P<str>"[^"\n]*")'
-    r'|(?P<op>' + '|'.join(re.escape(o) for o in sorted(OPS, key=len, reverse=True)) + ')')
+    r'|(?P<op>' + '|'.join(re.escape(o) for o in sorted(OPS, key=len, reverse=True)) + ')'
+    r'|(?P<bad>.)')  # Last alternative: cover every non-newline, so finditer cannot skip gaps.
 
 
 class Tok:
@@ -130,12 +131,10 @@ class Tok:
 def lex(lines):
     toks = []
     text = '\n'.join(lines)
-    pos, line = 0, 1
+    line = 1
     # Optimization: using finditer avoids repeatedly calling match() at advancing offsets,
     # and skipping group() creation for whitespace tokens reduces string allocations.
     for m in TOKEN_RE.finditer(text):
-        if m.start() != pos:
-            raise SyntaxError('line %d: bad character %r' % (line, text[pos]))
         kind = m.lastgroup
         if kind == 'ws':
             pass
@@ -143,12 +142,11 @@ def lex(lines):
             line += 1
         else:
             val = m.group()
+            if kind == 'bad':
+                raise SyntaxError('line %d: bad character %r' % (line, val))
             if kind == 'name' and val in KEYWORDS:
                 kind = 'kw'
             toks.append(Tok(kind, val, line))
-        pos = m.end()
-    if pos < len(text):
-        raise SyntaxError('line %d: bad character %r' % (line, text[pos]))
     toks.append(Tok('eof', None, line))
     return toks
 
