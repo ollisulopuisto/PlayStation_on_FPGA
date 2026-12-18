@@ -41,3 +41,11 @@ hashes. On a synthetic 16 MiB RBF, median peak RSS was 48,138 to 17,778 KiB
 across six paired processes, with identical contents across all ZIP members.
 The converter source and resulting archive digests still describe the actual
 files. Existing hard-link aliases retain the prior read-before-write path.
+
+## 2026-12-18 - Reuse SFL+ parses for recovered interfaces
+
+Hierarchical code generation previously parsed exact-sibling sources once to
+recover their interfaces and again to emit them. Reuse the parsed source only
+within that hierarchical translation. The prepared PlayStation core dropped
+from 67 to 34 parser calls and emitted the same Verilog bytes; its median
+translator time fell from about 465 to 334 ms in paired local runs.
