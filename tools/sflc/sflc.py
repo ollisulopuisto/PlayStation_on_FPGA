@@ -1069,12 +1069,15 @@ class Library:
     recursive file search, guessed replacement interfaces or generated files
     are used. Deriving a header does not imply the implementation compiles.
     """
-    def __init__(self, defines=()):
+    def __init__(self, defines=(), reuse_recovered=False):
         self.defines = defines
         self.interfaces = {}
         self.headers = set()
         self.stack = []
         self.modules = {}
+        # A hierarchical translation may need the body of a source whose
+        # interface has just been recovered. Flat translation does not.
+        self.recovered_parses = {} if reuse_recovered else None
 
     def add(self, interface):
         old = self.interfaces.get(interface.name)
@@ -1091,11 +1094,13 @@ class Library:
             source = path.with_suffix('.sflp')
             if path.suffix != '.h' or not source.is_file():
                 raise FileNotFoundError('missing interface %s (no matching .sflp source)' % path)
-            ast, _ = sflp_parse.parse_file(source, self.defines)
+            ast, includes = sflp_parse.parse_file(source, self.defines)
             circuits = [x for x in ast if x[0] in ('circuit', 'module')]
             if len(circuits) != 1 or circuits[0][1] != path.stem:
                 raise ValueError('source/header module name mismatch: ' + str(source))
             self.add(Interface.from_circuit(circuits[0], source))
+            if self.recovered_parses is not None:
+                self.recovered_parses[source] = ast, includes
         else:
             ast, includes = sflp_parse.parse_file(path, self.defines)
             self.stack.append(path)
@@ -1111,7 +1116,8 @@ class Library:
     def module(self, path):
         path = Path(path).resolve()
         if path in self.modules: return self.modules[path]
-        ast, includes = sflp_parse.parse_file(path, self.defines)
+        parsed = self.recovered_parses.pop(path, None) if self.recovered_parses is not None else None
+        ast, includes = parsed if parsed is not None else sflp_parse.parse_file(path, self.defines)
         for include in includes: self.header(path.parent / include)
         for item in ast:
             if item[0] == 'declare': self.add(Interface(item))
@@ -1124,7 +1130,7 @@ class Library:
 
 
 def translate(path, defines=(), assertions=False, hierarchy=False, register_banks=False):
-    library = Library(defines)
+    library = Library(defines, reuse_recovered=hierarchy)
     active, emitted = set(), set()
     results = []
 
