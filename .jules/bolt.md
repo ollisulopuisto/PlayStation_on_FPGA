@@ -49,3 +49,10 @@ recover their interfaces and again to emit them. Reuse the parsed source only
 within that hierarchical translation. The prepared PlayStation core dropped
 from 67 to 34 parser calls and emitted the same Verilog bytes; its median
 translator time fell from about 465 to 334 ms in paired local runs.
+
+## 2026-12-19 - Reuse widths of SFL+ expression prefixes
+
+Memoize width results only while emitting a long left-associated expression.
+A 128-term fixture dropped from 8,255 to 255 leaf width checks. The prepared
+PlayStation core emitted identical Verilog and translated at 333.4 to 324.9 ms
+median over 12 alternating pairs. Short expressions do not allocate a cache.

@@ -449,7 +449,8 @@ class Gen:
             # surrounding operation determine decimal-literal sizing.
             tree = n[1][0]
             for op, t in zip(n[2], n[1][1:]): tree = ('binary', op, tree, t)
-            return self.binary(tree, context)
+            # Long left-associated chains reuse widths for their growing prefixes.
+            return self.binary(tree, context, {} if len(n[2]) >= 8 else None)
         if k == 'un':
             if n[1] not in UN: raise NotImplementedError('unary ' + n[1])
             return '%s(%s)' % (UN[n[1]], self.expr(n[2], context))
@@ -476,26 +477,30 @@ class Gen:
             return '{{%d{%s}},%s}' % (total - w, sign, tmp)
         raise NotImplementedError('expression ' + k)
 
-    def binary_width(self, n):
+    def binary_width(self, n, widths=None):
         if n[0] != 'binary': return self.width(n)
+        # This map lives for one expression; the tree keeps every node alive.
+        if widths is not None and id(n) in widths: return widths[id(n)]
         _, op, a, b = n
-        wa, wb = self.binary_width(a), self.binary_width(b)
-        if op == '||': return wa + wb
-        if op in ('==', '!='): return 1
-        if op in ('<<', '>>'): return wa
-        return max(wa, wb)
+        wa, wb = self.binary_width(a, widths), self.binary_width(b, widths)
+        if op == '||': width = wa + wb
+        elif op in ('==', '!='): width = 1
+        elif op in ('<<', '>>'): width = wa
+        else: width = max(wa, wb)
+        if widths is not None: widths[id(n)] = width
+        return width
 
-    def binary(self, n, context):
+    def binary(self, n, context, widths=None):
         if n[0] != 'binary': return self.expr(n, context)
         _, op, a, b = n
-        wa, wb = self.binary_width(a), self.binary_width(b)
-        if op == '||': return '{%s,%s}' % (self.binary(a, None), self.binary(b, None))
+        wa, wb = self.binary_width(a, widths), self.binary_width(b, widths)
+        if op == '||': return '{%s,%s}' % (self.binary(a, None, widths), self.binary(b, None, widths))
         if op not in BIN: raise NotImplementedError('binary operator ' + op)
         if op in ('==', '!='): ctx = max(wa, wb)
         elif op in ('<<', '>>'): ctx = max(wa, context or 0)
         else: ctx = max(wa, wb, context or 0)
-        return '((%s)%s(%s))' % (self.binary(a, ctx), BIN[op],
-                                 self.binary(b, None if op in ('<<', '>>') else ctx))
+        return '((%s)%s(%s))' % (self.binary(a, ctx, widths), BIN[op],
+                                 self.binary(b, None if op in ('<<', '>>') else ctx, widths))
 
     def add_decl(self, name, kind, width):
         if name in self.decls: raise ValueError('duplicate declaration ' + name)
