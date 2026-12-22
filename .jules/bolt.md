@@ -1,3 +1,11 @@
+## 2026-12-15 - Catch stale Pocket build-prep source pins early
+
+The merged #17 description recorded four stale inputs that blocked default
+project preparation. The local test runs the production patcher on the two
+committed Pocket top inputs and checks all seven copied-input pins without
+Quartus or a template download. It flags the original core and three JTAG
+mismatches on the pre-fix revision and passes on master. Tests only.
+
 ## 2026-12-13 - Let the lexer pattern account for every character
 **Learning:** A catch-all alternative at the end of the token regex reports the first invalid character without checking the start/end position of every match. On the prepared PS1 core build path, elapsed translation was 228.0 ms before and 217.9 ms after (14/14 paired wins, byte-identical 1,108,879-byte Verilog). Four fixed seeds gave identical tokens or error messages in 4,000 additional lexer cases. No FPGA runtime claim.
 
