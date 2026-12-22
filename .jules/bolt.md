@@ -6,6 +6,9 @@ committed Pocket top inputs and checks all seven copied-input pins without
 Quartus or a template download. It flags the original core and three JTAG
 mismatches on the pre-fix revision and passes on master. Tests only.
 
+## 2026-12-13 - Let the lexer pattern account for every character
+**Learning:** A catch-all alternative at the end of the token regex reports the first invalid character without checking the start/end position of every match. On the prepared PS1 core build path, elapsed translation was 228.0 ms before and 217.9 ms after (14/14 paired wins, byte-identical 1,108,879-byte Verilog). Four fixed seeds gave identical tokens or error messages in 4,000 additional lexer cases. No FPGA runtime claim.
+
 ## 2026-11-10 - Fast-path macro replacement with targeted regex in sflp_parse.preprocess
 **Learning:** In SFL+ preprocessor passes (`sflp_parse.preprocess`), defining any macro in a file (via `#define` or `%d`) previously forced every subsequent line to execute `RE_WORD.sub(lambda mm: macros.get(mm.group(), mm.group()), line)`. This executed a generic word-splitting regex on thousands of lines and invoked a Python lambda on tens of thousands of irrelevant words (e.g. >23,000 words in `drawPoly.sflp`), even though >90% of lines contained no macro identifiers. Adding a fast-path substring check (`any(m in line for m in macros)`) and compiling a targeted word-boundary pattern matching only declared macro names (`\b(?:...)\b`) reduces preprocessing latency across macro-bearing files by ~57–63% (e.g. `drawPoly.sflp` 3.91ms -> 1.44ms, t=89.72; `R3000A.sflp` 6.04ms -> 2.61ms, t=195.93; `dsp_ch.sflp` 2.34ms -> 0.99ms, t=86.07; all p < 0.0001) while preserving exact macro substitution semantics.
 **Action:** When performing macro expansion across lines of source files, use a quick substring membership check before evaluating regular expressions, and compile a targeted word pattern matching only the active macro keys instead of evaluating every word token in the language.
@@ -41,3 +44,26 @@ mismatches on the pre-fix revision and passes on master. Tests only.
 ## 2026-11-07 - Re-sweep: still no measurable targets
 **Learning:** Full `run_tests.py` is ~1.9s, of which ~1.75s is iverilog/vvp subprocess wait; all sflc/sflp_parse Python together is ~0.2s, so there is nothing left to win there. Remaining RTL loops (fabric arbiter, sdram128 gather, spu_dsp_shared voice loop) are real logic, not avoidable work. `diagnostic_core.sv` and `ram_320x240x15_dp.sv` are trivial; their sim time is all testbench. On Ubuntu 22.04's Icarus 11, `tb_sdram128_*`, `tb_i2s_cdc` and the audio benches fail to parse because they need Icarus 13. `tb_spu_shared`/`tb_psx_boot` also need the generated `PlayStation_core.sv` from the proprietary SFL flow.
 **Action:** Report NO_TARGETS_LEFT unless new code lands. Re-checking the SPU/SDRAM RTL first needs Icarus 13 and the generated core sources.
+
+## 2026-12-16 - Bound Pocket diagnostic packaging memory
+
+Stream the conversion of ordinary RBF files and the three large manifest
+hashes. On a synthetic 16 MiB RBF, median peak RSS was 48,138 to 17,778 KiB
+across six paired processes, with identical contents across all ZIP members.
+The converter source and resulting archive digests still describe the actual
+files. Existing hard-link aliases retain the prior read-before-write path.
+
+## 2026-12-18 - Reuse SFL+ parses for recovered interfaces
+
+Hierarchical code generation previously parsed exact-sibling sources once to
+recover their interfaces and again to emit them. Reuse the parsed source only
+within that hierarchical translation. The prepared PlayStation core dropped
+from 67 to 34 parser calls and emitted the same Verilog bytes; its median
+translator time fell from about 465 to 334 ms in paired local runs.
+
+## 2026-12-19 - Reuse widths of SFL+ expression prefixes
+
+Memoize width results only while emitting a long left-associated expression.
+A 128-term fixture dropped from 8,255 to 255 leaf width checks. The prepared
+PlayStation core emitted identical Verilog and translated at 333.4 to 324.9 ms
+median over 12 alternating pairs. Short expressions do not allocate a cache.
