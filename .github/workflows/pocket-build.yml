@@ -18,7 +18,7 @@ on:
         required: true
       flags:
         description: Extra prepare_ps1_project.py arguments. The default is the recipe that fits, closes timing at 40 MHz and has the CPU data cache and palette cache on (docs/POCKET_PS1_BUILD.md).
-        default: "--reverb-in-spu-ram --option reverb-off --option no-jtag-debug --option core-40mhz --option video-60hz --option clut-cache --option dcache --option sram-loader-fifo --option cpu-during-draw --sdram-phase 270 --view-ram-2k5 --qsf-profile area"
+        default: "--reverb-in-spu-ram --option reverb-off --option no-jtag-debug --option core-40mhz --option video-60hz --option clut-cache --option dcache --option sram-loader-fifo --option cpu-during-draw --sdram-phase 270 --view-ram-2k5 --qsf-profile area-route-std"
         required: false
 
 permissions:

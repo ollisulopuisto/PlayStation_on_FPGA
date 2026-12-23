@@ -2,6 +2,18 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.24.1] - 2026-12-24
+
+- The disc drive reports its position (GetlocP); it always answered zero.
+- A drawing list that waits for the CPU to add its end no longer stops the
+  machine.
+- The build fits reliably again. The chip is 98 % full and most seeds failed
+  routing; with the new fitter profile `area-route-std`, now the default, all
+  eight seeds fit and meet timing (best +2.4 ns).
+- The build makes a package when at least one seed is good. One failed seed
+  used to skip it.
+- Not tried on a Pocket yet, and no commercial game was run.
+
 ## [v26.12.23.3] - 2026-12-23
 
 - Faster: the CPU keeps running while the GPU draws (`cpu-during-draw`, on in
@@ -14,15 +26,9 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   control commands and disc commands, long polylines, an interrupt or system
   call inside another one, waiting for a timer's "reached" flag, and reading
   sound memory by DMA (it ends, but the data is not transferred yet).
-- The disc drive reports its position (GetlocP); it always answered zero.
-- A drawing list that waits for the CPU to add its end no longer stops the
-  machine.
 - GPU picture transfers are recognised under all their command codes.
 - The disc loader hands words over through a FIFO (`sram-loader-fifo`, on in
   the build).
-- The build makes a package when at least one seed is good. One failed seed
-  used to skip it. The chip is 98-99 % full, so failed seeds are normal; two
-  new fitter profiles (`area-route`, `area-route-std`) are there to try.
 - New test programs for the simulator, `Pocket/sim/bench/`. They need no BIOS.
 - Not tried on a Pocket yet, and no commercial game was run.
 
