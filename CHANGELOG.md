@@ -14,6 +14,9 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   control commands and disc commands, long polylines, an interrupt or system
   call inside another one, waiting for a timer's "reached" flag, and reading
   sound memory by DMA (it ends, but the data is not transferred yet).
+- The disc drive reports its position (GetlocP); it always answered zero.
+- A drawing list that waits for the CPU to add its end no longer stops the
+  machine.
 - GPU picture transfers are recognised under all their command codes.
 - The disc loader hands words over through a FIFO (`sram-loader-fifo`, on in
   the build).

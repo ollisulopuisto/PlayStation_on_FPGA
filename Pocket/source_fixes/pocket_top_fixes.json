@@ -487,6 +487,51 @@
       "why": "A list without any primitive set the completion delay to 0, which counted down from 65536: about 2 ms for nothing.",
       "old": "\t\t\tint_wait_count := trans_count;\n",
       "new": "\t\t\tint_wait_count := trans_count | (15#0b0 || (trans_count==0)); // T22\n"
+    },
+    {
+      "id": "T23",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "GetlocP always answered 0: a game that waits for the drive to reach a place (streamed sound) waits for ever. It now gives track 1, index 1 and the position of the last sector read, from its header.",
+      "old": "\t\t\t\t\tpar(i=0;i<8;i++){\n\t\t\t\t\t\tResult[i] := 0;\n\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\tsel lp_m<8>, lp_s<8>, lp_rm<8>, lp_rs<8>; // T23: BCD, relative = absolute - 2 s\n\t\t\t\t\tlp_m = Transfer_head[0];\n\t\t\t\t\tlp_s = Transfer_head[1];\n\t\t\t\t\talt{\n\t\t\t\t\t\tlp_s<3:1>!=0 : par{ lp_rs = lp_s - 2; lp_rm = lp_m; }\n\t\t\t\t\t\tlp_s<7:4>!=0 : par{ lp_rs = lp_s - 8; lp_rm = lp_m; }\n\t\t\t\t\t\telse : par{\n\t\t\t\t\t\t\tlp_rs = lp_s + 0x58;\n\t\t\t\t\t\t\tif(lp_m<3:0>==0) lp_rm = lp_m - 7;\n\t\t\t\t\t\t\telse lp_rm = lp_m - 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif((lp_m | lp_s)==0){\n\t\t\t\t\t\tpar(i=0;i<8;i++){\n\t\t\t\t\t\t\tResult[i] := 0;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\telse par{\n\t\t\t\t\t\tResult[0] := 0x01;\n\t\t\t\t\t\tResult[1] := 0x01;\n\t\t\t\t\t\tResult[2] := lp_rm;\n\t\t\t\t\t\tResult[3] := lp_rs;\n\t\t\t\t\t\tResult[4] := Transfer_head[2];\n\t\t\t\t\t\tResult[5] := lp_m;\n\t\t\t\t\t\tResult[6] := lp_s;\n\t\t\t\t\t\tResult[7] := Transfer_head[2];\n\t\t\t\t\t}\n"
+    },
+    {
+      "id": "T24",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\toutput int_waiting;\n",
+      "new": "\toutput int_waiting;\n\toutput yield; // T24\n"
+    },
+    {
+      "id": "T24b",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\tstage run_chain {\n",
+      "new": "\treg_wr yielding, empties<8>, yield_count<6>; // T24\n\tyield = yielding;\n\n\tstage run_chain {\n"
+    },
+    {
+      "id": "T24c",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\t\t\tif((next_addr!=0xFFFFFF) & (next_addr<20:2>!=0)) goto st_read;\n",
+      "new": "\t\t\tif((next_addr!=0xFFFFFF) & (next_addr<20:2>!=0)){\n\t\t\t\tif(block_size==0) empties++;\n\t\t\t\telse empties := 0;\n\t\t\t\tif((block_size==0) & /&empties){\n\t\t\t\t\tyielding := 0b1;\n\t\t\t\t\tgoto st_yield;\n\t\t\t\t}\n\t\t\t\telse goto st_read;\n\t\t\t}\n"
+    },
+    {
+      "id": "T24d",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\t\tstate st_trans if(wram_ack /*& ^gpu_busy*/){\n",
+      "new": "\t\tstate st_yield par{ // T24\n\t\t\tyield_count++;\n\t\t\tif(/&yield_count){\n\t\t\t\tyielding := 0b0;\n\t\t\t\tgoto st_read;\n\t\t\t}\n\t\t}\n\t\tstate st_trans if(wram_ack /*& ^gpu_busy*/){\n"
     }
   ],
   "options": [
@@ -1022,7 +1067,7 @@
       "class": "D",
       "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. It now runs while a primitive is drawn. The GPU DMA is parked by gpu_busy then, so the RAM port has one user.",
       "old": "\t\t(dma_GPU.running /*& (gpu.ref_dma_direction!=0b00) & ^gpu.drawing*/) |\n\t\t(/*(gpu.ref_dma_direction==0b00) &*/ gpu.drawing) | gpu.vram_busy |\n",
-      "new": "\t\t(dma_GPU.running & ^gpu.drawing) | gpu.vram_busy | // cpu-during-draw\n"
+      "new": "\t\t(dma_GPU.running & ^gpu.drawing & ^dma_GPU.yield) | gpu.vram_busy | // cpu-during-draw\n"
     },
     {
       "option": "cpu-during-draw",

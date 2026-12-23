@@ -341,6 +341,41 @@ last2:	lw    $8, 0x1814($16)
 	nop
 	lui   $8, 0x0500          # show the last picture
 	sw    $8, 0x1814($16)
+	.ifdef DISC               # the drive tells where it is (GetlocP): track 1, 00:02 absolute, 00:00 in the track
+94:	sb    $0, 0x1800($16)
+	li    $8, 17
+	sb    $8, 0x1801($16)
+	li    $8, 1
+	sb    $8, 0x1800($16)
+95:	lbu   $8, 0x1803($16)
+	nop
+	andi  $8, $8, 7
+	beqz  $8, 95b
+	li    $9, 0x5F
+	li    $10, 3
+	bne   $8, $10, 97f        # a sector came first: try again
+	li    $11, 0
+	li    $12, 8
+96:	lbu   $10, 0x1801($16)    # sum of digits of: 01 01 00 00 ff 00 02 ff, without the frames
+	li    $13, 4
+	beq   $12, $13, 98f
+	li    $13, 1
+	beq   $12, $13, 98f
+	nop
+	sll   $11, $11, 2
+	addu  $11, $11, $10
+98:	addiu $12, $12, -1
+	bnez  $12, 96b
+	nop
+	sb    $9, 0x1803($16)
+	li    $13, 0x502          # ((((1*4+1)*4+0)*4+0)*4+0)*4+2
+	beq   $11, $13, 99f
+	nop
+97:	sb    $9, 0x1803($16)
+	b     94b
+	nop
+99:
+	.endif
 	.ifdef DISC               # word 3 (0x100C): checksum of the sectors, h = 3 h + word
 	lui   $8, 0x8005
 	li    $9, DISC * 512

@@ -103,8 +103,28 @@
 	li    $11, 5
 	bne   $10, $11, 6b
 	nop
+	step 9                    # a drawing list that waits for the CPU to add its end
+	li    $9, 0x2000
+	sw    $9, 0x2000($17)
+	sw    $9, 0x10A0($16)
+	sw    $0, 0x10A4($16)
+	lui   $9, 0x0100
+	ori   $9, $9, 0x0401
+	sw    $9, 0x10A8($16)
+	li    $10, 50
+7:	bnez  $10, 7b
+	addiu $10, $10, -1
+	lui   $9, 0x00FF
+	ori   $9, $9, 0xFFFF
+	sw    $9, 0x2000($17)
+	lui   $11, 0x0100
+8:	lw    $10, 0x10A8($16)
+	nop
+	and   $10, $10, $11
+	bnez  $10, 8b
+	nop
 	lui   $8, 0x600D
 	ori   $8, $8, 0x600D
 	sw    $8, 0x1FFC($17)
-7:	b     7b
+9:	b     9b
 	nop
