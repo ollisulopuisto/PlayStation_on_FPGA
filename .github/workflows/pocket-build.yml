@@ -13,9 +13,13 @@ on:
   workflow_dispatch:
     inputs:
       seeds:
-        description: Fitter seeds to try, comma-separated, each 1-8, at most 8. Default is a single-seed proving run; widen only if timing does not close.
-        default: "1"
+        description: Fitter seeds to try, comma-separated, each 1-8, at most 8. The default pair closed timing with the default flags on 2026-10-16; widen if neither closes.
+        default: "6,8"
         required: true
+      flags:
+        description: Extra prepare_ps1_project.py arguments. The default is the recipe that fits, closes timing at 40 MHz and has the CPU data cache and palette cache on (docs/POCKET_PS1_BUILD.md).
+        default: "--reverb-in-spu-ram --option reverb-off --option no-jtag-debug --option core-40mhz --option video-60hz --option clut-cache --option dcache --sdram-phase 270 --view-ram-2k5 --qsf-profile area"
+        required: false
 
 permissions:
   contents: read
@@ -107,7 +111,13 @@ jobs:
           bash tools/apf/fetch_apf.sh
           python3 tools/apf/fetch_diagnostic_reference.py --download
       - name: Stage the project (seed ${{ matrix.seed }})
-        run: python3 tools/pocket/prepare_ps1_project.py --output Pocket/build/ps1 --seed ${{ matrix.seed }}
+        env:
+          FLAGS: ${{ github.event.inputs.flags }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          if ! [[ "$FLAGS" =~ ^[a-z0-9\ -]*$ ]]; then echo "::error::unexpected characters in flags"; exit 1; fi
+          read -ra extra <<< "$FLAGS"
+          python3 -I tools/pocket/prepare_ps1_project.py --output Pocket/build/ps1 --seed "$SEED" "${extra[@]}"
       - name: Compile
         run: |
           set -o pipefail

@@ -41,7 +41,7 @@ SFL+ features visible in sources (for scoping a replacement): `%i "x.h"` include
 | `main_pll_0002` | `core_top.v:775` (74.25 MHz in → clk_50, dram_ctrl_clk, dram_clk, clk_25, clk_25_90deg) | Regenerable | Quartus PLL IP; exact frequencies/phases are not in the source except names. `dram_clk` is also tied `'h0` at line 292 (driven twice — check) |
 | `vjtag_uart.h` + `.v` | `Pocket/core.sflp` (`../../../hdl/USB-JTAG/DE0-CV/`) | **Recoverable** | `github.com/pgate1/USB-Blaster_UART` `DE0-CV/vjtag_uart.{h,v}`. Debug only; can likely be removed for Pocket |
 | `sram_ctrl.h` + impl | `Pocket/core.sflp` (`../../../Pocket/`) | Missing, pgate1 private | Write a small async-SRAM controller (Pocket 256 KiB) to the interface implied by `core.sflp` |
-| `sdram128_burstn_ctrl_100` | `core_top.v:680` | Missing, pgate1 private | Planned replacement anyway: MIRLO64 `sdr_ctrl/sdr_phy` behind `Pocket/rtl/psx_mem_frontend.sv` (P04) |
+| `sdram128_burstnrs_ctrl_100` | `core_top.v:680` | Missing, pgate1 private | Planned replacement anyway: MIRLO64 `sdr_ctrl/sdr_phy` behind `Pocket/rtl/psx_mem_frontend.sv` (P04) |
 | `ram_320x240x15_dp.sflp/.h` | `view_ram_ctrl.sflp:4` | Missing, pgate1 private | Dual-port BRAM; easy to write in Verilog, but P06 plans to remove these buffers |
 | `view_ram_ctrl_one.sflp`, `pseudo_cdrom_data.sflp` | Root Makefile only | Missing; no `.sflp` references them | Probably not needed for Pocket; drop from manifest |
 
@@ -49,7 +49,7 @@ Directory layout implied by include paths: `<root>/hdl/USB-JTAG/DE0-CV/`, `<root
 
 ## Routes to a working build
 
-1. **Ask pgate1** (best payoff, needs the user): request `sflp` or, failing that, the generated `.v` for the current HEAD plus `sram_ctrl`, `sdram128_burstn_ctrl_100`, `ram_320x240x15_dp`. Offer the P02 cache fix in return. The author is active.
+1. **Ask pgate1** (best payoff, needs the user): request `sflp` or, failing that, the generated `.v` for the current HEAD plus `sram_ctrl`, `sdram128_burstnrs_ctrl_100`, `ram_320x240x15_dp`. Offer the P02 cache fix in return. The author is active.
 2. **Request NSL Core/sfl2vl from Overtone** (non-profit license). Solves only the second stage; `sflp` still missing.
 3. **Write our own SFL+ → Verilog compiler.** No third-party dependency, but large (a full SFL semantics implementation: stages/tasks, control-terminal activation, `any/alt` priority, `mem` inference) and impossible to validate against a reference compiler without route 1 or 2. Validate against the DE2-115 `.sof`/Pocket bitstream behavior only indirectly.
 4. **Abandon SFL for new work:** keep SFL modules frozen as generated Verilog (needs 1 or 2 once) and write all new blocks in SystemVerilog. Already the roadmap's direction.

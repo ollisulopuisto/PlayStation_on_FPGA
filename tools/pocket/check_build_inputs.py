@@ -110,7 +110,7 @@ def cross_check(data: dict[str, Any]) -> None:
     # Require the specifically documented external core_top modules to map to
     # inventory rows. Internal modules are covered by the SFLP source list.
     top = (ROOT / "Pocket/core_top.v").read_text(encoding="latin1")
-    referenced_modules = {"sdram128_burstn_ctrl_100", "main_pll_0002", "synch_3"}
+    referenced_modules = {"sdram128_burstnrs_ctrl_100", "main_pll_0002", "synch_3"}
     module_entries = {entry.get("module") for entry in data["entries"] if entry.get("module")}
     for module in sorted(referenced_modules - module_entries):
         fail(f"Pocket/core_top.v external module absent from manifest: {module}")

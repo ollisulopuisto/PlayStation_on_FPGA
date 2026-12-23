@@ -87,7 +87,7 @@ intent and fixes. This completion status does not certify intended hardware beha
 Existing `Pocket/diagnostic/inputs.json` now records the pinned reference QPF/QSF,
 the timing source (`core_top.v:519-524`, `mf_pllbase_0002.v:34,37`) and all 13 APF
 hashes. `check_inputs.py` exits 2 with only `quartus_sh` blocked. The PS1-only IP
-(`main_pll_0002`, `sdram128_burstn_ctrl_100`) is reported as missing but is not a
+(`main_pll_0002`, `sdram128_burstnrs_ctrl_100`) is reported as missing but is not a
 diagnostic requirement. Owner should verify and commit the two files. Temporary-copy
 tests exit 1 for a hash mismatch and for a missing `timing_reference.pixel_clock_hz`.
 

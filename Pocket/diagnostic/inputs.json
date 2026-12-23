@@ -42,7 +42,7 @@
   },
   "core_ip": {
     "diagnostic_requires": [],
-    "ps1_references": ["main_pll_0002", "sdram128_burstn_ctrl_100"],
+    "ps1_references": ["main_pll_0002", "sdram128_burstnrs_ctrl_100"],
     "search_dirs": ["Pocket", "hdl"]
   }
 }

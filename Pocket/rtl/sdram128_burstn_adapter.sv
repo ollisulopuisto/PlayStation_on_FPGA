@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Stand-in for the author's private `sdram128_burstn_ctrl_100` (instantiated by
+// Stand-in for the author's private `sdram128_burstnrs_ctrl_100` (instantiated by
 // Pocket/core_top.v), built on the MIRLO64 SDR controller and PHY
 // (hdl/SDRAM/MIRLO64/sdr_ctrl.sv, Apache-2.0; sdr_phy.sv, BSD-2-Clause).
 //

@@ -688,7 +688,7 @@ pocket_gamepad_ctrl gamepad_ctrl (
 	assign sdram_burst = (word_wr_r ? 2 : 0) | ((core_sdram_write | core_sdram_read) ? core_sdram_burst : 0);
 	assign sdram_read = core_sdram_read;
 
-	sdram128_burstn_ctrl_100 sdram_ctrl_inst (
+	sdram128_burstnrs_ctrl_100 sdram_ctrl_inst (
 		.p_reset(~pll_core_locked),
 		.m_clock(dram_ctrl_clk),
 		.RASn(dram_ras_n),

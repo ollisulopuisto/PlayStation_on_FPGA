@@ -115,7 +115,7 @@
     {
       "id": "F9",
       "file": "DMA_GPU.sflp",
-      "upstream_sha256": "cdf52cca139b251d174fac07f0e85f1e29ac70d16d7836f66042e91a7e0d4a37",
+      "upstream_sha256": "08a353c0e53e0dc5bfd4ec2924a83a42cd0e48fb040cfdb7aa5d9d5e46185b51",
       "class": "A",
       "reason": "sflc does not parse '>>=' compound shift assignment; expand 'trans_count >>= 1;' to 'trans_count := trans_count >> 1;'.",
       "old": "\t\t\t\t\tif(^run_chain.do) trans_count >>= 1;\n",
@@ -133,11 +133,21 @@
     {
       "id": "F10",
       "file": "DMA_OTC.sflp",
-      "upstream_sha256": "c31109d0fbb6ffef8371a45a560fa951152b31ec451eb90f427a638db885faa1",
+      "upstream_sha256": "c10f667c3b8c57bb44b9475e7cece2f780405c613e1c4e2698470215abc9b362",
       "class": "A",
       "reason": "Upstream 698e482 added 'if(^gpu_busy)' to st1 without declaring gpu_busy in DMA_OTC or wiring it in PlayStation_core.",
       "old": "\t\tstate st1 if(^gpu_busy){\n",
       "new": "\t\tstate st1 { // F10: gpu_busy undeclared/unwired upstream\n"
+    },
+    {
+      "id": "F11",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "4a3ff3343246d05ca0b8d24c7ad1e67a7d1353ce89c4fd9d492d3a1df94b2538",
+      "class": "B",
+      "reason": "Upstream d50230b deleted the CdlID (0x1A, GetID) second-response handler but still queues it (AddIrqQueue(0x011A)). The queued interrupt then falls to 'else : halt(0x38)' and the BIOS never gets the disc ID, so no disc boots. Restore the handler; its behaviour is unchanged.",
+      "evidence": "git show d50230b -- CDROM_controller.sflp; tools/pocket/test_cdrom_getid.py fails without this fix (halt code 0x38, one response instead of two).",
+      "old": "\t\t\t\t\tAddIrqQueue(0x011A/*CdlID*/, 0x0005000);\n\t\t\t\t}\n",
+      "new": "\t\t\t\t\tAddIrqQueue(0x011A/*CdlID*/, 0x0005000);\n\t\t\t\t}\n\t\t\t\tIrq_==0x011A : par{ // F11: CdlID second response, dropped upstream in d50230b\n\t\t\t\t\tsel disc_res<8>;\n\t\t\t\t\tdisc_res = sw_cdrom_ctrl || 0b000000;\n\t\t\t\t\tSetResultSize(8);\n\t\t\t\t\tResult[0] := StatP | (0x0||disc_res<7>||0b000);\n\t\t\t\t\tResult[2] := 0x00;\n\t\t\t\t\tResult[3] := 0x00;\n\t\t\t\t\tResult[1] := disc_res;\n\t\t\t\t\treg_wr set_copyright<2>;\n\t\t\t\t\tsel str<32>;\n\t\t\t\t\tif(set_copyright==2){\n\t\t\t\t\t\tstr = \"FPGA\";\n\t\t\t\t\t\tset_copyright++;\n\t\t\t\t\t}\n\t\t\t\t\telse{\n\t\t\t\t\t\tstr = \"SCEI\";\n\t\t\t\t\t\tif(set_copyright!=3) set_copyright++;\n\t\t\t\t\t}\n\t\t\t\t\tResult[4] := str<31:24>;\n\t\t\t\t\tResult[5] := str<23:16>;\n\t\t\t\t\tResult[6] := str<15:8>;\n\t\t\t\t\tResult[7] := str<7:0>;\n\t\t\t\t\tStat := 2; //Complete;\n\t\t\t\t}\n"
     }
   ],
   "extra_files": [
