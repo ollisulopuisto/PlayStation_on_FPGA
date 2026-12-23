@@ -2,6 +2,12 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.23.2] - 2026-12-23
+
+- The Pocket build reads the timing report of the Quartus version it uses. It
+  called every result unknown and never made a package.
+- The build tries all eight seeds by default.
+
 ## [v26.12.23.1] - 2026-12-23
 
 - Merged upstream up to c2b8138: the ordering-table clear writes four words per

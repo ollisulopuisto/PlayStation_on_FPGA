@@ -55,6 +55,18 @@ def main() -> int:
             print(f"FAIL: {label}")
             sys.exit(1)
 
+    # Quartus 25.1's own layout (run 51288455650, seed 6): no tables, one
+    # Type/Slack/TNS block per clock.
+    with tempfile.TemporaryDirectory() as tmp:
+        real = Path(tmp) / "ap_core.sta.summary"
+        real.write_text(
+            "-----\nTiming Analyzer Summary\n-----\n\n"
+            "Type  : Slow 1100mV 85C Model Setup 'pll|divclk'\nSlack : -0.122\nTNS   : -0.122\n\n"
+            "Type  : Slow 1100mV 85C Model Setup 'clk_74a'\nSlack : 3.160\nTNS   : 0.000\n\n"
+            "Type  : Slow 1100mV 85C Model Hold 'clk_74a'\nSlack : -9.000\nTNS   : 0.000\n"
+        )
+        ok(check_sta.setup_slacks(real) == [("pll|divclk", -0.122), ("clk_74a", 3.160)], "Quartus 25.1 summary")
+
     # Parser: setup section only, hold section ignored.
     text = summary(
         ("Setup Summary", [("clk_sys", 0.341), ("clk_vid", 1.002)]),
