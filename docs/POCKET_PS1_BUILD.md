@@ -55,7 +55,7 @@ Class A = mechanical (paths, names, dead ports). Class B = a design decision.
 | V1, V2 | view_ram_ctrl.sflp | A | private RAM header replaced by the `ram_320x240x15_dp_sfl` shim |
 | C1 | core_top.v | B | loader strobe synchronized into `clk_50` (the adapter's command clock) |
 | C2–C4 | core_top.v | A | drop the `set_bram`/`bram_*` ports (commented out in core.sflp), tie `set_bram`, connect audio, declare new nets |
-| C5–C7 | core_top.v | B | the private `sdram128_burstn_ctrl_100` becomes `sdram128_burstn_adapter`; `sdr_phy` drives `dram_dq`, `dram_cke` and `dram_clk` (DDIO); PLL output 2 feeds the PHY |
+| C5–C7 | core_top.v | B | the private `sdram128_burstnrs_ctrl_100` becomes `sdram128_burstn_adapter`; `sdr_phy` drives `dram_dq`, `dram_cke` and `dram_clk` (DDIO); PLL output 2 feeds the PHY |
 | C8 | core_top.v | B | silence generator replaced by `pocket_audio_out #(.SAMPLE_SRC(1))` (docs/POCKET_AUDIO_OUT.md integration notes) |
 | O-RVB | core.sflp | info | option `reverb-off`: keep `psx.sw_reverb_off()` |
 
@@ -65,7 +65,7 @@ uses `sram.ack` as "idle", while `Pocket/rtl/sram_ctrl.sv` exposes a pulse.
 
 ## SDRAM adapter (`Pocket/rtl/sdram128_burstn_adapter.sv`)
 
-Stands in for the author's private `sdram128_burstn_ctrl_100` with MIRLO64's
+Stands in for the author's private `sdram128_burstnrs_ctrl_100` with MIRLO64's
 `sdr_ctrl` (in-order 32-bit word requests, open-page, refresh) and `sdr_phy`
 (half rate, BL2, CL3). `sdram128_burstn_wordside` turns one halfword burst
 (1–8 halfwords, 128-bit data, 16 byte enables, odd starts touching up to five

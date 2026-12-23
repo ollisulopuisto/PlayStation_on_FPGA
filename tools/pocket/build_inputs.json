@@ -4,7 +4,7 @@
     "core_bridge_cmd",
     "synch_3",
     "core",
-    "sdram128_burstn_ctrl_100",
+    "sdram128_burstnrs_ctrl_100",
     "main_pll_0002"
   ],
   "notes": [
@@ -147,13 +147,13 @@
       "module": "core_bridge_cmd"
     },
     {
-      "name": "core:sdram128_burstn_ctrl_100",
+      "name": "core:sdram128_burstnrs_ctrl_100",
       "consumer": "Pocket/core_top.v",
       "status": "missing",
       "path": "",
       "pin": "n/a",
       "license": "unknown (not in repo)",
-      "module": "sdram128_burstn_ctrl_100",
+      "module": "sdram128_burstnrs_ctrl_100",
       "next_action": "Replaced by MIRLO64 P04 controller; not adapted. Needs integration work, not a file copy."
     },
     {

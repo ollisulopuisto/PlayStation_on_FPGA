@@ -99,6 +99,10 @@ out="$WORK/tb_pocket_gamepad_ctrl.vvp"
 launch_test pocket_gamepad_ctrl sh -c \
     "iverilog -g2012 -s tb_pocket_gamepad_ctrl -o '$out' Pocket/rtl/pocket_gamepad_ctrl.sv Pocket/tb/tb_pocket_gamepad_ctrl.sv && vvp -n '$out'"
 
+for name in cache_d dma_otc cdrom_getid; do
+    launch_test "$name" tools/pocket/test_disc_and_dma.sh "$name"
+done
+
 wait
 
 failures=0

@@ -4,6 +4,12 @@ Prepared 2026-10-11 from this source snapshot and the local MIRLO64 tree.
 
 **Implementation checkpoint:** [POCKET_START_HERE.md](POCKET_START_HERE.md). Icarus 13.0 is installed. Isolated P04 RTL elaborates in three configurations, and the two P02 cache comparisons are corrected. Simulation, live integration and fresh synthesis remain outstanding. See the [memory contract](POCKET_MEMORY_CONTRACT.md) and [implementation record](POCKET_IMPLEMENTATION.md).
 
+## Status 2026-12-23
+
+- Done: upstream merged to c2b8138; GetID restored (F11); CI builds the fitting recipe with `clut-cache` and `dcache`.
+- Waiting: hardware test of that build (disc boot, a game that uses long ordering tables, frame rate).
+- Open: REPLAY freeze, sound distortion, 50 MHz timing, reverb (see POCKET_PS1_BUILD.md).
+
 ## Objective and assessment
 
 Run original PS1 games on Analogue Pocket with audible music/effects, correct game speed, and approximately 30 **newly rendered frames per second** in selected lighter scenes. Start with PS1 Doom and WipEout; use existing working titles as regression controls. See [benchmark definitions](POCKET_BENCHMARKS.md) and [model assignment instructions](POCKET_MODEL_HANDOFF.md).
@@ -65,7 +71,7 @@ Missing Pocket dependencies include:
 - `ram_320x240x15_dp.sflp`/header/RTL, used by `view_ram_ctrl.sflp`. The included `ram_320x240x15.sflp` is a different interface.
 - `../../../Pocket/sram_ctrl.h` and its implementation.
 - `../../../hdl/USB-JTAG/DE0-CV/vjtag_uart.h` and its implementation.
-- `sdram128_burstn_ctrl_100`, `main_pll_0002`, `synch_3`, `core_bridge_cmd`, `apf_top`, pin assignments and constraints.
+- `sdram128_burstnrs_ctrl_100`, `main_pll_0002`, `synch_3`, `core_bridge_cmd`, `apf_top`, pin assignments and constraints.
 - A Pocket-specific source manifest. The root Makefile also lists absent `view_ram_ctrl_one.sflp` and `pseudo_cdrom_data.sflp`; it does not build `Pocket/core.sflp` as a dedicated target.
 
 Recover dependencies from upstream or a pinned donor with appropriate notices. If original build recovery fails, create a documented replacement platform while retaining available PS1 logic. Do not spend the whole project translating SFL to SystemVerilog: use wrappers for isolated new blocks first.
