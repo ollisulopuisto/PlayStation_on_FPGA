@@ -245,6 +245,11 @@ module tb_pocket_boot;
 
     // ---------------- SDRAM scoreboard (adapter command side, core clock) ----------------
     logic [15:0] ref_mem [0:134217727];
+`ifdef SIM_SFIFO
+    wire integer sfifo_lvl_tb = dut.sfifo_lvl; // option sram-loader-fifo
+`else
+    wire integer sfifo_lvl_tb = -1;
+`endif
     longint sb_reads = 0, sb_writes = 0, sb_mismatch = 0, sb_ops_loader = 0, sb_ops_cpu = 0, sb_ops_alt = 0;
     logic        sb_pending = 0;
     logic [24:0] sb_adrs; integer sb_len; string sb_master; logic sb_write = 0;
@@ -485,7 +490,7 @@ module tb_pocket_boot;
             $display("STATUS cycle=%0d t=%0t pc=%h halt=%h/%h core_halt=%h frames=%0d sdram ops loader/cpu/other=%0d/%0d/%0d reads=%0d mism=%0d collisions=%0d rw_both=%0d dropped=%0d stray=%b ldf_ovf=%b sdram_errs=%0d sram_lvl=%0d ldf_lvl=%0d reloading=%b",
                      cyc, $time, dut.CU.psx.pc_out, dut.CU.psx.halt_code, dut.CU.psx.halt_part, dut.CU.halt_code, frames,
                      sb_ops_loader, sb_ops_cpu, sb_ops_alt, sb_reads, sb_mismatch, collisions, rw_boths,
-                     dut.sdram_dropped, dut.sdram_stray, dut.ldf_ovf_74, sdram_errors, dut.sfifo_lvl, dut.ldf_level, dut.ram_reloading);
+                     dut.sdram_dropped, dut.sdram_stray, dut.ldf_ovf_74, sdram_errors, sfifo_lvl_tb, dut.ldf_level, dut.ram_reloading);
         if (dut.CU.psx.halt_code != 0 || dut.CU.halt_code != 0) begin
             $display("HALT psx=%h part=%h core=%h pc=%h opcode=%h cycle=%0d t=%0t", dut.CU.psx.halt_code, dut.CU.psx.halt_part,
                      dut.CU.halt_code, dut.CU.psx.pc_out, dut.CU.psx.opcode_out, cyc, $time);
@@ -577,6 +582,38 @@ module tb_pocket_boot;
             $display("STAT cyc=%0d run=%0d gpu=%0d vram=%0d dma=%0d ifetch=%0d dread=%0d dwrite=%0d io=%0d other=%0d halt=%0d pc=%h",
                      cyc, st_run, st_gpu, st_vram, st_dma, st_ifetch, st_drd, st_dwr, st_io, st_other, st_halt, dut.CU.psx.pc_out);
             st_run = 0; st_gpu = 0; st_vram = 0; st_dma = 0; st_ifetch = 0; st_drd = 0; st_dwr = 0; st_io = 0; st_other = 0; st_halt = 0;
+        end
+    end
+
+    // Test ROMs of Pocket/sim/bench (+endmagic=1): 0x600D600D written to 0x80001FFC ends the run;
+    // prints the words from 0x80001000 on and a hash of the picture memory (VRAM) and of 1 MB of RAM
+    integer endmagic = 0;
+    initial void'($value$plusargs("endmagic=%d", endmagic));
+    longint start_cyc = 0; integer vb_scan = 0, vb_game = 0, end_frame = -1, end_scan, end_game; longint end_cyc;
+    function automatic logic [31:0] mem_hash(input int from, input int n);
+        automatic logic [31:0] h = 32'h811C9DC5;
+        for (int i = 0; i < n; i++) h = (h ^ {16'd0, ref_mem[from + i]}) * 32'h01000193;
+        return h;
+    endfunction
+    always @(posedge clk_core) if (endmagic != 0) begin
+        if (dut.CU.psx_run_ok && start_cyc == 0) start_cyc = cyc;
+        if (dut.CU.psx_run_ok && dut.CU.__sfl_port_1_vblank_begin) vb_scan++;
+        if (dut.CU.__sfl_port_2_vblank_begin) vb_game++;
+        if (end_frame < 0 && {ref_mem[25'h0FFF], ref_mem[25'h0FFE]} == 32'h600D600D) begin end_frame = frames; end_cyc = cyc; end_scan = vb_scan; end_game = vb_game; end
+        if (end_frame >= 0 && frames >= end_frame + 2) begin // the last picture has been scanned out whole
+            $write("RESULT cycles=%0d vblanks scan=%0d game=%0d vram=%h ram=%h sound=%h words", end_cyc - start_cyc, end_scan, end_game, mem_hash(25'h100000, 524288), mem_hash(25'h010000, 524288), mem_hash(25'h180000, 262144));
+            for (int i = 0; i < 4; i++) $write(" %h%h", ref_mem[25'h0800 + 2 * i + 1], ref_mem[25'h0800 + 2 * i]);
+            begin
+                automatic logic [31:0] h = 32'h811C9DC5; automatic integer lit = 0;
+                for (int y = 0; y < 240; y++) for (int x = 0; x < 320; x++) begin h = (h ^ {8'd0, fb[y][x]}) * 32'h01000193; if (fb[y][x] != 0) lit++; end
+                $write(" picture=%h lit=%0d\n", h, lit);
+            end
+            begin // main RAM, one 32-bit word a line
+                automatic integer fr = $fopen({outdir, "/ram.hex"}, "w");
+                for (int i = 0; i < 524288; i++) $fdisplay(fr, "%h%h", ref_mem[2 * i + 1], ref_mem[2 * i]);
+                $fclose(fr);
+            end
+            dump_frame(99997); finish_report(); $finish;
         end
     end
 

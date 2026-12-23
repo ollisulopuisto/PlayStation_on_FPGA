@@ -7,7 +7,9 @@ Prepared 2026-10-11 from this source snapshot and the local MIRLO64 tree.
 ## Status 2026-12-23
 
 - Done: upstream merged to c2b8138; GetID restored (F11); CI builds the fitting recipe with `clut-cache` and `dcache`.
-- Waiting: hardware test of that build (disc boot, a game that uses long ordering tables, frame rate).
+- Done in v26.12.23.3 (simulation only): CPU runs while the GPU draws (P08, without a command FIFO: a write to GP0 waits), vertical blanks are never lost (part of P09), the known hangs T16-T22. Check with `Pocket/sim/bench/run_bench.py`.
+- Waiting: hardware test of v26.12.23.3 (disc boot, Bust-A-Move 2 frame rate against 14-20 fps before, Gran Turismo).
+- Gran Turismo: not tried; no known cause for a failure. Known gaps it may meet: movies are blank (P14), no XA sound, no semitransparency or lines (P13), sound-memory reads by DMA return nothing.
 - Open: REPLAY freeze, sound distortion, 50 MHz timing, reverb (see POCKET_PS1_BUILD.md).
 
 ## Objective and assessment

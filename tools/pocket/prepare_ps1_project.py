@@ -249,7 +249,11 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
                                                   sfl / 'GraphicProcessingUnit.sflp'),
                    'drawRect.sflp': ((sfl / 'drawRect.sflp').read_bytes(), sfl / 'drawRect.sflp'),
                    'drawPoly.sflp': ((sfl / 'drawPoly.sflp').read_bytes(), sfl / 'drawPoly.sflp'),
-                   'Cache_IR.sflp': ((sfl / 'Cache_IR.sflp').read_bytes(), sfl / 'Cache_IR.sflp')}
+                   'Cache_IR.sflp': ((sfl / 'Cache_IR.sflp').read_bytes(), sfl / 'Cache_IR.sflp'),
+                   'CDROM_controller.sflp': ((sfl / 'CDROM_controller.sflp').read_bytes(), sfl / 'CDROM_controller.sflp'),
+                   'R3000A.sflp': ((sfl / 'R3000A.sflp').read_bytes(), sfl / 'R3000A.sflp'),
+                   'Timer.sflp': ((sfl / 'Timer.sflp').read_bytes(), sfl / 'Timer.sflp'),
+                   'DMA_GPU.sflp': ((sfl / 'DMA_GPU.sflp').read_bytes(), sfl / 'DMA_GPU.sflp')}
         applied, inputs = [], {}
         for name, (raw, out) in targets.items():
             fixes = [f for f in chosen if f['file'] == name]

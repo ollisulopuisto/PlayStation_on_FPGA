@@ -2,6 +2,24 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.23.3] - 2026-12-23
+
+- Faster: the CPU keeps running while the GPU draws (`cpu-during-draw`, on in
+  the build). Same picture, memory and sound data in simulation, in 36 % fewer
+  clocks for plain polygons and 19 % fewer with textures and sound transfers.
+  Disc data also arrives sooner, because the drive no longer waits for the GPU.
+- Games keep time: a vertical blank that began while the GPU was drawing was
+  lost (1 of 4 arrived in the test). All arrive now.
+- Things that froze the whole machine no longer do: unknown I/O addresses, GPU
+  control commands and disc commands, long polylines, an interrupt or system
+  call inside another one, waiting for a timer's "reached" flag, and reading
+  sound memory by DMA (it ends, but the data is not transferred yet).
+- GPU picture transfers are recognised under all their command codes.
+- The disc loader hands words over through a FIFO (`sram-loader-fifo`, on in
+  the build).
+- New test programs for the simulator, `Pocket/sim/bench/`. They need no BIOS.
+- Not tried on a Pocket yet, and no commercial game was run.
+
 ## [v26.12.23.2] - 2026-12-23
 
 - The Pocket build reads the timing report of the Quartus version it uses. It

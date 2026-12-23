@@ -1,0 +1,110 @@
+# Things a game may do that stopped or hung the core; original code, no BIOS needed.
+# 0x80001000 holds the number of the step that is running; 0x600D600D to 0x80001FFC: all passed.
+# The bench prints where it stopped (HALT, or the end of the cycle budget without a RESULT).
+	.set noreorder
+	.set noat
+	.text
+	lui   $16, 0x1F80
+	lui   $17, 0x8000
+	.macro step n
+	li    $8, \n
+	sw    $8, 0x1000($17)
+	.endm
+	step 1                    # unknown I/O addresses
+	lw    $9, 0x1000($16)
+	lw    $9, 0x1018($16)
+	lhu   $9, 0x1048($16)
+	lw    $9, 0x1130($16)
+	sw    $0, 0x1130($16)
+	sw    $0, 0x1064($16)
+	step 2                    # GP1 commands without a meaning
+	lui   $9, 0x1000
+	ori   $9, $9, 9
+	sw    $9, 0x1814($16)
+	lui   $9, 0x0900
+	sw    $9, 0x1814($16)
+	step 3                    # a polyline of 20 points
+	lui   $9, 0x4880
+	sw    $9, 0x1810($16)
+	li    $10, 20
+1:	sw    $10, 0x1810($16)
+	addiu $10, $10, -1
+	bnez  $10, 1b
+	nop
+	lui   $9, 0x5000
+	ori   $9, $9, 0x5000
+	sw    $9, 0x1810($16)
+	step 4                    # after it the GPU takes commands: E3, read back
+	lui   $9, 0xE300
+	ori   $9, $9, 0x0C55
+	sw    $9, 0x1810($16)
+	lui   $9, 0x1000
+	ori   $9, $9, 3
+	sw    $9, 0x1814($16)
+	lw    $10, 0x1810($16)
+	li    $11, 0x0C55
+2:	bne   $10, $11, 2b
+	nop
+	step 5                    # transfer to VRAM by a mirror of 0xA0; a pixel pair that looks like a command
+	lui   $9, 0xA100
+	sw    $9, 0x1810($16)
+	lui   $9, 0x0010
+	sw    $9, 0x1810($16)
+	lui   $9, 1
+	ori   $9, $9, 2
+	sw    $9, 0x1810($16)
+	lui   $9, 0xE300
+	ori   $9, $9, 0x0111
+	sw    $9, 0x1810($16)
+	lui   $9, 0x1000
+	ori   $9, $9, 3
+	sw    $9, 0x1814($16)
+	lw    $10, 0x1810($16)
+	nop
+3:	bne   $10, $11, 3b
+	nop
+	step 6                    # timer 2 reaches its target: flag 11
+	li    $9, 200
+	sw    $9, 0x1128($16)
+	li    $9, 8
+	sw    $9, 0x1124($16)
+4:	lw    $10, 0x1124($16)
+	nop
+	andi  $10, $10, 0x0800
+	beqz  $10, 4b
+	nop
+	step 7                    # DMA from sound RAM ends
+	lui   $9, 0x0FFF
+	ori   $9, $9, 0xFFFF
+	sw    $9, 0x10F0($16)
+	lui   $9, 5
+	sw    $9, 0x10C0($16)
+	lui   $9, 1
+	ori   $9, $9, 16
+	sw    $9, 0x10C4($16)
+	lui   $9, 0x0100
+	ori   $9, $9, 0x0200
+	sw    $9, 0x10C8($16)
+	lui   $11, 0x0100
+5:	lw    $10, 0x10C8($16)
+	nop
+	and   $10, $10, $11
+	bnez  $10, 5b
+	nop
+	step 8                    # an unknown disc command answers INT5
+	sb    $0, 0x1800($16)
+	li    $9, 0x40
+	sb    $9, 0x1801($16)
+	li    $9, 1
+	sb    $9, 0x1800($16)
+6:	lbu   $10, 0x1803($16)
+	nop
+	andi  $10, $10, 7
+	li    $11, 5
+	bne   $10, $11, 6b
+	nop
+	lui   $8, 0x600D
+	ori   $8, $8, 0x600D
+	sw    $8, 0x1FFC($17)
+7:	b     7b
+	nop
