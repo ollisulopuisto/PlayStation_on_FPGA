@@ -158,6 +158,9 @@ jobs:
   package:
     name: Package Pocket core zip
     needs: fit
+    # Seeds that do not fit or do not close are normal; the pick step below
+    # fails if none is good. Without this, one failed seed skips the package.
+    if: ${{ !cancelled() && needs.fit.result != 'skipped' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:

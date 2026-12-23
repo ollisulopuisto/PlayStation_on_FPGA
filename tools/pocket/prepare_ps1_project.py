@@ -101,6 +101,12 @@ AREA_QSF = ['OPTIMIZATION_MODE "AGGRESSIVE AREA"', 'OPTIMIZATION_TECHNIQUE AREA'
             'PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION OFF', 'PHYSICAL_SYNTHESIS_COMBO_LOGIC OFF',
             'PHYSICAL_SYNTHESIS_REGISTER_RETIMING OFF', 'PHYSICAL_SYNTHESIS_ASYNCHRONOUS_SIGNAL_PIPELINING OFF',
             'ALM_REGISTER_PACKING_EFFORT HIGH', 'MUX_RESTRUCTURE ON']
+# --qsf-profile area-route: area, plus settings for a chip so full that routing fails (error
+# 170143, seen from 18,200 of 18,480 ALMs). area-route-std also fits at full effort (slower).
+ROUTE_QSF = ['FITTER_AGGRESSIVE_ROUTABILITY_OPTIMIZATION ALWAYS', 'PLACEMENT_EFFORT_MULTIPLIER 4.0',
+             'ROUTER_LCELL_INSERTION_AND_LOGIC_DUPLICATION OFF']
+QSF_PROFILES = {'area': AREA_QSF, 'area-route': AREA_QSF + ROUTE_QSF,
+                'area-route-std': AREA_QSF + ROUTE_QSF + ['FITTER_EFFORT "STANDARD FIT"']}
 CHECK_STUBS = '''// interface-only stubs for the Icarus structural check (never in the project)
 module sld_virtual_jtag #(parameter sld_auto_instance_index = "YES", sld_instance_index = 0,
   sld_ir_width = 1, sld_sim_action = "", sld_sim_n_scan = 0, sld_sim_total_length = 0,
@@ -324,9 +330,9 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
             out.write('# Q-L1-16 SDRAM pad registers (MIRLO64 platform/pocket/pocket.tcl)\n')
             for a, pin in SDRAM_IO:
                 out.write('set_instance_assignment -name %s ON -to %s\n' % (a, pin))
-            if profile == 'area':
-                out.write('# Q-L1-16 --qsf-profile area\n')
-                for a in AREA_QSF:
+            if profile in QSF_PROFILES:
+                out.write('# Q-L1-16 --qsf-profile %s\n' % profile)
+                for a in QSF_PROFILES[profile]:
                     out.write('set_global_assignment -name %s\n' % a)
             if seed:
                 out.write('set_global_assignment -name SEED %d\n' % seed)
@@ -376,7 +382,7 @@ def main() -> int:
     parser.add_argument('--option', action='append', default=[],
                         help='extra pocket_top_fixes option (e.g. reverb-off; information only)')
     parser.add_argument('--device', default='5CEBA4F23C8', choices=['5CEBA4F23C8', '5CEBA9F23C8'])
-    parser.add_argument('--qsf-profile', default='template', choices=['template', 'neutral', 'area'])
+    parser.add_argument('--qsf-profile', default='template', choices=['template', 'neutral', *QSF_PROFILES])
     parser.add_argument('--seed', type=int, default=0, help='fitter SEED (0: template default)')
     parser.add_argument('--sdram-phase', type=int, default=90, choices=[0, 90, 180, 270],
                         help='SDRAM clock phase in degrees of the SDRAM controller clock (clk2x)')

@@ -20,6 +20,9 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 - GPU picture transfers are recognised under all their command codes.
 - The disc loader hands words over through a FIFO (`sram-loader-fifo`, on in
   the build).
+- The build makes a package when at least one seed is good. One failed seed
+  used to skip it. The chip is 98-99 % full, so failed seeds are normal; two
+  new fitter profiles (`area-route`, `area-route-std`) are there to try.
 - New test programs for the simulator, `Pocket/sim/bench/`. They need no BIOS.
 - Not tried on a Pocket yet, and no commercial game was run.
 
