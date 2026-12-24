@@ -11,6 +11,10 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   reach the game as data when the filter is on.
 - The sound chip raises its interrupt: for voices, transfers and the capture
   buffer's position. A game that waited for it stopped.
+- It fits: the first version needed 3-10 logic blocks more than the chip has.
+  Two sound register copies moved to block RAM, and disc logic without effect
+  is gone. All 16 seeds (normal and diagnostic) fit and meet timing; the
+  packaged ones have +1.85 and +1.92 ns setup, +0.03 and +0.06 ns hold.
 - Not done: 8-bit XA (silent), capture buffer contents, CD audio tracks.
 - Not tried on a Pocket yet, and no commercial game was run.
 
