@@ -2,6 +2,18 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.24.4] - 2026-12-24
+
+- Voices and sound uploads no longer go wrong when the memory is busy. The
+  sound chip repeated a waiting request with address 0, and the upload dropped
+  halfwords. Both bugs came with putting sound memory into the shared SDRAM and
+  are in all earlier builds of this fork that do so. The `textured` bench had
+  a faulty upload's checksum as its expected value; it now has the right one.
+- The sound chip writes its capture buffers: disc sound left and right, voices
+  1 and 3. Games use them for lip movement, level meters and echo.
+- Games can read sound memory by DMA. The transfer used to end without data.
+- Not tried on a Pocket yet.
+
 ## [v26.12.24.3] - 2026-12-24
 
 - Streamed disc audio with 8-bit samples plays; it was silent. In simulation

@@ -51,8 +51,9 @@ def frames(sectors):
                     yield coding >> 2 & 1, out[0], out[-1]
 
 
-def output(sectors, att, vol):
-    """44.1 kHz frames while the decoder plays: linear steps of 6/7 (37.8 kHz) or 3/7 frame."""
+def output(sectors, att, vol, raw=False):
+    """44.1 kHz frames while the decoder plays: linear steps of 6/7 (37.8 kHz) or 3/7 frame.
+    raw: before the sound chip's CD volume, as in its capture buffer."""
     ll, lr, rl, rr = (a << 7 for a in att)
     vl, vr = (s16(v) >> 1 for v in vol)
     old = older = (0, 0)
@@ -69,7 +70,7 @@ def output(sectors, att, vol):
             older, old = old, (a, b)
         il, ir = (mac((older[c], W[7 - phase]), (old[c], W[phase])) for c in (0, 1))
         ml, mr = mac((il, ll), (ir, rl)), mac((il, lr), (ir, rr))
-        yield mac((ml, vl)), mac((mr, vr))
+        yield (ml, mr) if raw else (mac((ml, vl)), mac((mr, vr)))
 
 
 def sector(rnd, coding, tone=False):

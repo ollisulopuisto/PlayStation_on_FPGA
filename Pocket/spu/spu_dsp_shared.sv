@@ -25,6 +25,9 @@ module spu_dsp_shared (
     input  wire [15:0] vDin,
     input  wire        ack, dma_doing,
     input  wire        sw_intpl_off, sw_reverb_off, sw_spuenv_off,
+    output wire         cap_req, cap_ch,          // voices 1 and 3 for the capture buffers,
+    output wire  [15:0] cap_data,                 // after the envelope; the engine waits for cap_ack
+    input  wire         cap_ack,
     output logic [20:0] voice_out_L, voice_out_R,
     output logic [23:0] disp_env,
     output logic [7:0]  halt_code,
@@ -424,6 +427,9 @@ module spu_dsp_shared (
         default: begin f0 = 8'sd0; f1 = 8'sd0; end
     endcase
 
+    assign cap_req  = es == E_OUT5 && (cv == 5'd1 || cv == 5'd3);
+    assign cap_ch   = cv[1];
+    assign cap_data = mp0[25:10];
     wire        owed       = w.tick_done != tick_cnt;
     wire        kon_due    = kon_pend[cv]  && kon_stamp[cv]  == w.tick_done;
     wire        koff_due   = koff_pend[cv] && koff_stamp[cv] == w.tick_done;
@@ -627,7 +633,7 @@ module spu_dsp_shared (
                 es <= E_OUT4;
             end
             E_OUT4: es <= E_OUT5;
-            E_OUT5: begin
+            E_OUT5: if (!cap_req || cap_ack) begin
                 // decenv = s16 * u10 >> 10 ; then volume (dsp_ch vol_mul)
                 ma0 <= sx18_16(mp0[25:10]); mb0 <= {{3{voll[14]}}, voll[14:0]};
                 ma1 <= sx18_16(mp0[25:10]); mb1 <= {{3{volr[14]}}, volr[14:0]};

@@ -471,15 +471,6 @@
       "new": "// T20\n"
     },
     {
-      "id": "T21",
-      "file": "PlayStation_core.sflp",
-      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
-      "class": "B",
-      "why": "A DMA from sound RAM (channel 4, 0x01000200) was never started or ended: the game waited for ever. It now ends at once with its interrupt; the data is not transferred.",
-      "old": "\t\t\t\t\t\tDmaCHCR_4 := cpu_Dout;\n",
-      "new": "\t\t\t\t\t\tif(DmaDPCR<19> & (cpu_Dout==0x01000200)){ // T21\n\t\t\t\t\t\t\tDmaCHCR_4 := 0x00000200;\n\t\t\t\t\t\t\tif(DmaDICR<20>){\n\t\t\t\t\t\t\t\tDmaDICR |= 0x10000000;\n\t\t\t\t\t\t\t\tIREG |= 0x0008;\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t\telse DmaCHCR_4 := cpu_Dout;\n"
-    },
-    {
       "id": "T22",
       "file": "DMA_GPU.sflp",
       "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
@@ -648,7 +639,7 @@
       "class": "B",
       "why": "The sound chip never raised its interrupt: the address register was ignored and a game that waits for it stopped. Every access to sound RAM (voices, transfers, reverb) is compared with it, and the position in the CD and voice capture buffers, which runs although nothing is captured. Status shows the transfer mode bits as the console does, and the half of the capture buffer.",
       "old": "\toutput disp_env<24>;\n",
-      "new": "\toutput disp_env<24>;\n\n\t// T26: interrupt; T25: CD volume\n\tinstrin tick44; // 44.1 kHz\n\tinstrout interrupt_out;\n\toutput cd_vol_L<16>, cd_vol_R<16>, cd_on;\n\treg_wr cd_L<16>, cd_R<16>;\n\treg_wr irq_addr<16>, irq_check, irq_capture, irq_hit, capture<9>;\n\tcd_vol_L = cd_L;\n\tcd_vol_R = cd_R;\n\tcd_on = spuCtrl<0>;\n\tirq_check := (mem_read_req & ^mem_read_req_keep) | (mem_write_req & ^mem_write_req_keep);\n\tirq_capture := tick44 & /&capture<1:0>;\n\tif(tick44) capture++;\n\tif((irq_check & (mem_A_reg<17:2>==irq_addr)) |\n\t   (irq_capture & (irq_addr<15:9>==0) & (irq_addr<6:0>==capture<8:2>))) irq_hit := 0b1;\n\tif(irq_hit & ^io_set){\n\t\tirq_hit := 0b0;\n\t\tif(spuCtrl<6> & ^status<6>){\n\t\t\tstatus |= 0x0040;\n\t\t\tinterrupt_out();\n\t\t}\n\t}\n"
+      "new": "\toutput disp_env<24>;\n\n\t// T26: interrupt; T25: CD volume\n\tinstrin tick44; // 44.1 kHz\n\tinstrout interrupt_out;\n\toutput cd_vol_L<16>, cd_vol_R<16>, cd_on;\n\treg_wr cd_L<16>, cd_R<16>;\n\treg_wr irq_addr<16>, irq_check, irq_hit, capture<9>;\n\tcd_vol_L = cd_L;\n\tcd_vol_R = cd_R;\n\tcd_on = spuCtrl<0>;\n\tirq_check := (mem_read_req & ^mem_read_req_keep) | (mem_write_req & ^mem_write_req_keep);\n\tif(tick44) capture++;\n\tif(irq_check & (mem_A_reg<17:2>==irq_addr)) irq_hit := 0b1;\n\tif(irq_hit & ^io_set){\n\t\tirq_hit := 0b0;\n\t\tif(spuCtrl<6> & ^status<6>){\n\t\t\tstatus |= 0x0040;\n\t\t\tinterrupt_out();\n\t\t}\n\t}\n"
     },
     {
       "id": "T26b",
@@ -802,6 +793,105 @@
       "why": "See T28.",
       "old": "\t\t\tread_int_wait_count := read_int_wait_max;\n",
       "new": "\t\t\tread_int_wait_count := read_int_wait_max<20:0>;\n"
+    },
+    {
+      "id": "T29",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "Capture buffers. The console writes the disc sound (before the CD volume) and voices 1 and 3 (after the envelope) to the first 4 KB of sound RAM, one sample each per 44.1 kHz tick. Games read them by DMA, which is also added here.",
+      "old": "\tif(tick44) capture++;\n",
+      "new": "\tif(tick44) capture++;\n\t// T29: capture buffers\n\tinput cd_cap_ch, cd_cap_data<16>;\n\tinstrin cd_cap, dma_read_req;\n\tinstrout cd_cap_ack;\n\toutput dma_dout<16>;\n\tdma_dout = mem_Dout;\n"
+    },
+    {
+      "id": "T29b",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "Capture buffers. The console writes the disc sound (before the CD volume) and voices 1 and 3 (after the envelope) to the first 4 KB of sound RAM, one sample each per 44.1 kHz tick. Games read them by DMA, which is also added here.",
+      "old": "\t\tio_write_wait.do | dma_write_wait.do | dsp_read_wait.do | dsp_write_wait.do : ;\n",
+      "new": "\t\tio_write_wait.do | dma_write_wait.do | dsp_read_wait.do | dsp_write_wait.do : ;\n\t\tcd_cap : par{ // T29\n\t\t\tmem_write_req(0b00000000 || cd_cap_ch || capture, cd_cap_data);\n\t\t\tgenerate io_write_wait.do();\n\t\t\tcd_cap_ack();\n\t\t}\n\t\tdsp.cap_req : par{\n\t\t\tmem_write_req(0b00000001 || dsp.cap_ch || capture, dsp.cap_data);\n\t\t\tgenerate io_write_wait.do();\n\t\t\tdsp.cap_ack();\n\t\t}\n\t\tdma_read_req : par{\n\t\t\tmem_read_req(spuAddr<18:1>);\n\t\t\tgenerate dma_write_wait.do();\n\t\t\tspuAddr += 2;\n\t\t}\n"
+    },
+    {
+      "id": "T29c",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "DMA from sound RAM to main RAM. It ended at once and moved nothing.",
+      "old": "\toutput A<21>;\n\tinstrout wram_read(A);\n",
+      "new": "\toutput A<21>;\n\tinstrout wram_read(A);\n\tinput to_ram, spu_Din<16>; // T29\n\toutput Wdata<32>;\n\tinstrout wram_write(A, Wdata), spu_dma_read_req;\n"
+    },
+    {
+      "id": "T29d",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "DMA from sound RAM to main RAM. It ended at once and moved nothing.",
+      "old": "\t\t\tif(/&wait_count) goto st3;\n",
+      "new": "\t\t\tif(/&wait_count){ if(to_ram) goto r1; else goto st3; } // T29\n"
+    },
+    {
+      "id": "T29e",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "DMA from sound RAM to main RAM. It ended at once and moved nothing.",
+      "old": "\t\tstate st3 if(wram_ack){\n",
+      "new": "\t\tstate r1 par{ // T29: two halfwords from sound RAM\n\t\t\tif(spu_dma_ack){\n\t\t\t\tDin_reg := Din_reg<15:0> || spu_Din;\n\t\t\t\tdma_count++;\n\t\t\t\tif(dma_count<0>) goto r2;\n\t\t\t}\n\t\t\telse spu_dma_read_req();\n\t\t}\n\t\tstate r2 if(wram_ack){\n\t\t\twram_write(madr, Din_reg<15:0> || Din_reg<31:16>);\n\t\t\tmadr += 4;\n\t\t\tif(dma_count==dma_size) goto r3;\n\t\t\telse goto r1;\n\t\t}\n\t\tstate r3 if(wram_ack) goto st6;\n\t\tstate st3 if(wram_ack){\n"
+    },
+    {
+      "id": "T29f",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Starts the sound DMA in both directions (replaces T21, which only ended the read) and connects the capture buffers.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<19> & (cpu_Dout==0x01000201)){",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<19> & ((cpu_Dout==0x01000201) | (cpu_Dout==0x01000200))){"
+    },
+    {
+      "id": "T29g",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Starts the sound DMA in both directions (replaces T21, which only ended the read) and connects the capture buffers.",
+      "old": "\tinstruct dma_SPU.spu_dma_write_req spu.dma_write_req(dma_SPU.Dout);\n",
+      "new": "\tinstruct dma_SPU.spu_dma_write_req spu.dma_write_req(dma_SPU.Dout);\n\tdma_SPU.to_ram = ^DmaCHCR_4<0>; // T29\n\tdma_SPU.spu_Din = spu.dma_dout;\n\tinstruct dma_SPU.spu_dma_read_req spu.dma_read_req();\n\tinstruct dma_SPU.wram_write par{\n\t\tWRAM_WRITE(dma_SPU.A, 96#0b0 || dma_SPU.Wdata, 4);\n\t\tdcache.clear(dma_SPU.A);\n\t}\n"
+    },
+    {
+      "id": "T29h",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Starts the sound DMA in both directions (replaces T21, which only ended the read) and connects the capture buffers.",
+      "old": "\tinstruct xa.tick44 spu.tick44();\n",
+      "new": "\tinstruct xa.tick44 spu.tick44();\n\tinstruct xa.cap_req spu.cd_cap(); // T29\n\tspu.cd_cap_ch = xa.cap_ch;\n\tspu.cd_cap_data = xa.cap_data;\n\tinstruct spu.cd_cap_ack xa.cap_ack();\n"
+    },
+    {
+      "id": "T30",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "A request that the memory did not take in its first clock was repeated with address 0 and data 0. Upstream has a memory of its own for the sound chip; here the SDRAM is shared, so voices read wrong data and transfers were lost whenever it was busy.",
+      "old": "\tif(mem_read_req | mem_write_req){\n\t\tmem_A_reg := mem_A;\n\t\tmem_Din_reg := mem_Din;\n\t}\n\telse{\n",
+      "new": "\tif((mem_read_req | mem_write_req) & ^mem_read_req_keep & ^mem_write_req_keep){ // T30\n\t\tmem_A_reg := mem_A;\n\t\tmem_Din_reg := mem_Din;\n\t}\n\telse{\n"
+    },
+    {
+      "id": "T31",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "The DMA to sound RAM did not wait for the second halfword of a word to be taken before it offered the next one, so a halfword was lost when the memory was busy.",
+      "old": "\t\tstate st4 par{\n",
+      "new": "\t\tstate st4 if(^spu_dma_write_keep){ // T31\n"
+    },
+    {
+      "id": "T31b",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "The DMA to sound RAM did not wait for the second halfword of a word to be taken before it offered the next one, so a halfword was lost when the memory was busy.",
+      "old": "\t\tstate st6 par{\n",
+      "new": "\t\tstate st6 if(^spu_dma_write_keep){ // T31\n"
     }
   ],
   "options": [
@@ -1385,7 +1475,7 @@
     },
     {
       "file": "sfl/xa_audio.h",
-      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n}\n"
+      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
     }
   ],
   "copied_inputs": [

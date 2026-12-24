@@ -25,10 +25,10 @@ import xa_ref  # noqa: E402
 BENCHES = {
     'gameloop': ('gameloop.s', {}, 12000000, False, {'ram': '852fcfe2', 'picture': '067438b6'}),
     'textured': ('gameloop.s', {'TEX': 1, 'FRAMES': 10}, 12000000, False,
-                 {'ram': '0f2aef7d', 'sound': '75412a4e', 'picture': 'e2071097'}),
+                 {'ram': '0f2aef7d', 'sound': '89d965c6', 'picture': 'e2071097'}),
     'disc': ('gameloop.s', {'DISC': 2}, 12000000, True, {}),
-    'sound': ('sound.s', {}, 5000000, False, {}),
-    'xa': ('sound.s', {'XA': 1}, 7000000, True, {'word1': '00151719', 'xa': 'exact'}),
+    'sound': ('sound.s', {}, 7000000, False, {}),
+    'xa': ('sound.s', {'XA': 1}, 7000000, True, {'word1': '00151719', 'xa': 'exact', 'capture': 'exact'}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
 
@@ -100,6 +100,17 @@ def check_xa(raw: bytes, ours: list) -> str:
     return 'exact' if n >= 500 and not wrong else '%d_of_%d_frames_wrong' % (wrong, n)
 
 
+def check_capture(ram: list, ours: list) -> str:
+    """0x5000: 256 consecutive left samples, 0x5200: the right samples of the same time."""
+    left, right = ([v - 65536 if v & 0x8000 else v for w in ram[a // 4:a // 4 + 128]
+                    for v in (w & 0xffff, w >> 16)] for a in (0x5000, 0x5200))
+    want = list(xa_ref.output(ours, (0x80, 0, 0, 0x80), XA_VOLUMES, raw=True))
+    got = list(zip(left, right))
+    if not any(map(any, got)):
+        return 'empty'
+    return 'exact' if any(want[i:i + 256] == got for i in range(len(want) - 255)) else 'wrong'
+
+
 def run(name: str, sim: Path, out: Path) -> bool:
     source, symbols, cycles, disc, want = BENCHES[name]
     work = out / name
@@ -128,6 +139,7 @@ def run(name: str, sim: Path, out: Path) -> bool:
     got.update(('word%d' % i, w) for i, w in enumerate(words))
     if name == 'xa':
         got['xa'] = check_xa((work / 'audio_in.raw').read_bytes(), ours)
+        got['capture'] = check_capture([int(w, 16) for w in (work / 'ram.hex').read_text().split()], ours)
     bad = ['%s=%s, expected %s' % (k, got.get(k), v) for k, v in want.items() if got.get(k) != v]
     if got['scan'] != got['game']:
         bad.append('%s of %s vertical blanks reached the game' % (got['game'], got['scan']))

@@ -26,6 +26,7 @@ module tb_reverb_mem;
   spu_dsp_shared dut (.p_reset(reset), .m_clock(clk), .io_set(io_set), .io_A(io_A), .io_Din(io_Din),
     .io_get(io_get), .io_Dout(io_Dout), .CtrlRvb(1'b1), .CtrlIRQ(1'b0), .run33(run33),
     .read_req(rreq), .write_req(wreq), .vA(vA), .vDout(vDout), .vDin(vDin), .ack(ack),
+    .cap_req(), .cap_ch(), .cap_data(), .cap_ack(1'b1),
     .dma_doing(1'b0), .sw_intpl_off(1'b0), .sw_reverb_off(1'b0), .sw_spuenv_off(1'b0),
     .voice_out_L(outL), .voice_out_R(outR), .disp_env(env), .halt_code(halt), .dbg(dbg));
 

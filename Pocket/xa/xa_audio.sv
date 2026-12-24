@@ -19,7 +19,10 @@ module xa_audio (
     input  wire [7:0]  att_ll, att_lr, att_rl, att_rr,   // CD volume matrix, 0x80 = 1
     input  wire [15:0] vol_l, vol_r,             // sound chip's CD volume, signed
     output logic signed [15:0] out_l, out_r,
-    output logic       tick44
+    output logic       tick44,
+    output wire        cap_req, cap_ch,          // both channels before vol_l/r, each tick, for the
+    output wire [15:0] cap_data,                 // sound chip's capture buffers; waits for cap_ack
+    input  wire        cap_ack
 );
     // ---------------- ring of 64 groups ----------------
     (* ramstyle = "M10K, no_rw_check" *) logic [7:0] ring [0:8191];
@@ -105,7 +108,10 @@ module xa_audio (
     endfunction
     wire signed [15:0] c0 = p[5:4] == 2'd1 ? 16'sd15360 : p[5:4] == 2'd2 ? 16'sd29440 : p[5:4] == 2'd3 ? 16'sd25088 : 16'sd0;
     wire signed [15:0] c1 = p[5:4] == 2'd2 ? -16'sd13312 : p[5:4] == 2'd3 ? -16'sd14080 : 16'sd0;
-    wire         quiet = muted || !cd_on;
+    wire         quiet = muted || !playing;
+    assign cap_req  = st == LOAD && pc[3:1] == 3'd7;
+    assign cap_ch   = pc[0];
+    assign cap_data = quiet ? 16'd0 : rd;
     logic        last;                           // last product of a sum
     logic [2:0]  wa;
     always @* begin
@@ -122,8 +128,8 @@ module xa_audio (
             4'd11: begin ra = 3'd5; kc = {1'b0, att_rl, 7'd0}; wa = 3'd6; end
             4'd12: begin ra = 3'd4; kc = {1'b0, att_lr, 7'd0}; last = 1'b0; end
             4'd13: begin ra = 3'd5; kc = {1'b0, att_rr, 7'd0}; wa = 3'd7; end
-            4'd14: begin ra = 3'd6; kc = quiet ? 16'sd0 : {vol_l[15], vol_l[15:1]}; end
-            default: begin ra = 3'd7; kc = quiet ? 16'sd0 : {vol_r[15], vol_r[15:1]}; end
+            4'd14: begin ra = 3'd6; kc = quiet || !cd_on ? 16'sd0 : {vol_l[15], vol_l[15:1]}; end
+            default: begin ra = 3'd7; kc = quiet || !cd_on ? 16'sd0 : {vol_r[15], vol_r[15:1]}; end
         endcase
     end
     wire         nibble_term = pc == 4'd0 || pc == 4'd3;
@@ -145,14 +151,15 @@ module xa_audio (
                 f <= '0; first <= 1'b1;
                 if (playing) st <= STEP;
                 else begin
-                    out_l <= '0; out_r <= '0; unit <= '0; smp <= '0; phase <= '0; half <= 1'b0;
+                    pc <= 4'd14; st <= LOAD;     // silence
+                    unit <= '0; smp <= '0; phase <= '0; half <= 1'b0;
                     if (used != 6'd0) begin lead <= lead + 9'd1; if (&lead) playing <= 1'b1; end
                     else lead <= '0;
                 end
             end
             STEP: if (!wrapped[3]) begin
                 phase <= wrapped[2:0];
-                if (used == 6'd0) begin playing <= 1'b0; out_l <= '0; out_r <= '0; st <= IDLE; end
+                if (used == 6'd0) begin playing <= 1'b0; pc <= 4'd14; st <= LOAD; end
                 else st <= FETCH;
             end else begin phase <= next_phase[2:0]; pc <= 4'd6; st <= LOAD; end
             FETCH: begin
@@ -165,7 +172,7 @@ module xa_audio (
                     default: ;
                 endcase
             end
-            LOAD: begin
+            LOAD: if (!cap_req || cap_ack) begin
                 m <= nibble_term ? {{17{top[7]}}, top, 8'd0} : {{17{rd[15]}}, rd};
                 k <= kc; cnt <= 4'd0; st <= MUL;
                 if (first) acc <= 33'sh2000;

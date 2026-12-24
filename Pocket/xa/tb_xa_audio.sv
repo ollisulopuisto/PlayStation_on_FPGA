@@ -13,7 +13,10 @@ module tb_xa_audio;
     xa_audio dut (.p_reset(rst), .m_clock(clk), .run33(run33), .start(start), .coding(coding), .wr(wr), .wdata(d),
         .flush(flush), .full(full), .sec_start(sec), .sec_double(1'b1), .sec_due(due), .muted(muted), .cd_on(1'b1),
         .att_ll(ATT[31:24]), .att_lr(ATT[23:16]), .att_rl(ATT[15:8]), .att_rr(ATT[7:0]),
-        .vol_l(VOL[31:16]), .vol_r(VOL[15:0]), .out_l(l), .out_r(r), .tick44(tick));
+        .vol_l(VOL[31:16]), .vol_r(VOL[15:0]), .out_l(l), .out_r(r), .tick44(tick),
+        .cap_req(creq), .cap_ch(cch), .cap_data(), .cap_ack(creq && &wcnt));
+    wire creq, cch; reg [4:0] wcnt = 0;          // the sound RAM is busy for up to 31 clocks
+    always @(posedge clk) wcnt <= wcnt + 5'd1;
     reg [7:0] sdat [0:2305*SECTORS-1]; reg [31:0] want [0:FRAMES-1];
     reg [1023:0] fs, fw;
     integer i, n = 0, bad = 0, t0 = 0, ticks = 0, secs = 0;

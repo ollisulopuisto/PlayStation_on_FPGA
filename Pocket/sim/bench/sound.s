@@ -56,6 +56,43 @@ rom:	lui   $8, 0xBFC0          # copy to RAM, 0x80010000, to run from the instru
 	bnez  $8, 84b
 	nop
 	.endm
+	.macro sdma ram, addr, bcr, dir   # sound DMA, \dir: 1 to sound RAM, 0 from it
+	spu   0x1DAA, 0x8001
+	spu   0x1DA6, \addr / 8
+	spu   0x1DAA, 0x8031 - 0x10 * \dir
+	li    $8, \ram
+	sw    $8, 0x10C0($16)
+	li    $8, \bcr
+	sw    $8, 0x10C4($16)
+	li    $8, 0x01000200 + \dir
+	sw    $8, 0x10C8($16)
+85:	lw    $8, 0x10C8($16)
+	li    $9, 0x01000000
+	and   $8, $8, $9
+	bnez  $8, 85b
+	nop
+	.endm
+	.macro capwait want       # until status bit 11 is \want
+86:	lhu   $8, 0x1DAE($16)
+	nop
+	andi  $8, $8, 0x0800
+	xori  $8, $8, 0x0800 * \want
+	bnez  $8, 86b
+	nop
+	.endm
+	.macro same ram, val, words   # stops here unless all words are \val
+	li    $10, \ram
+	li    $11, \words
+	li    $9, \val
+87:	lw    $8, 0($10)
+	addiu $11, $11, -1
+88:	bne   $8, $9, 88b
+	nop
+	bnez  $11, 87b
+	addiu $10, $10, 4
+	.endm
+	li    $8, 0x08888888      # all DMA channels on
+	sw    $8, 0x10F0($16)
 	sw    $0, 0x1070($16)
 	.ifndef XA
 	step 1                    # the interrupt address reads back; no interrupt while disabled
@@ -121,6 +158,59 @@ rom:	lui   $8, 0xBFC0          # copy to RAM, 0x80010000, to run from the instru
 	andi  $8, $8, 0x07FF
 	bne   $8, $9, 8b
 	nop
+	step 6                    # sound RAM reads back by DMA; the old data is in the data cache
+	li    $10, 0x80002000
+	li    $11, 64
+	li    $12, 0x12345678
+1:	sw    $12, 0($10)
+	sw    $0, 0x1000($10)
+	lw    $8, 0x1000($10)
+	sll   $8, $12, 1
+	srl   $12, $12, 31
+	xor   $12, $12, $8
+	addiu $11, $11, -1
+	xori  $12, $12, 0x0F31
+	bnez  $11, 1b
+	addiu $10, $10, 4
+	sdma  0x2000, 0x3000, 0x00040010, 1
+	sdma  0x3000, 0x3000, 0x00040010, 0
+	li    $10, 0x80002000
+	li    $11, 64
+2:	lw    $8, 0($10)
+	lw    $9, 0x1000($10)
+	addiu $11, $11, -1
+3:	bne   $8, $9, 3b
+	nop
+	bnez  $11, 2b
+	addiu $10, $10, 4
+	step 7                    # voices 1 and 3 and the silent disc fill their capture buffers
+	sdma  0x2000, 0x0000, 0x00040010, 1
+	sdma  0x2000, 0x0400, 0x00040010, 1
+	sdma  0x2000, 0x0C00, 0x00040010, 1
+	li    $8, 0x77770700      # one looped block, all samples 0x7000
+	sw    $8, 0x2000($17)
+	li    $8, 0x77777777
+	sw    $8, 0x2004($17)
+	sw    $8, 0x2008($17)
+	sw    $8, 0x200C($17)
+	sdma  0x2000, 0x3800, 0x00010004, 1
+	spu   0x1C10, 0x1234      # the volume must not matter
+	spu   0x1C12, 0x0000
+	spu   0x1C14, 0x1000
+	spu   0x1C16, 0x0700
+	spu   0x1C18, 0x00FF
+	spu   0x1C1A, 0x0000
+	spu   0x1D88, 0x0002
+	capwait 1
+	capwait 0
+	capwait 1
+	capwait 0
+	capwait 1
+	sdma  0x4000, 0x0000, 0x00200010, 0   # all four buffers up to the middle of the last one
+	sdma  0x4800, 0x0800, 0x00200010, 0
+	same  0x80004000, 0, 512
+	same  0x80004800, 0x6FE46FE4, 256
+	same  0x80004C00, 0, 256
 	.else
 	.macro cdidx n
 	li    $8, \n
@@ -177,6 +267,11 @@ rom:	lui   $8, 0xBFC0          # copy to RAM, 0x80010000, to run from the instru
 	addiu $18, $18, -1
 	bnez  $18, 9b
 	nop
+	step 3                    # the half of the disc's capture buffers that is not being written
+	capwait 0
+	capwait 1
+	sdma  0x5000, 0x0000, 0x00080010, 0
+	sdma  0x5200, 0x0400, 0x00080010, 0
 	.endif
 	sw    $19, 0x1004($17)
 	lui   $8, 0x600D

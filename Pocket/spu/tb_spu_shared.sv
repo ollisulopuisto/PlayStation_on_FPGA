@@ -31,6 +31,7 @@ module tb_spu_shared;
   spu_dsp_shared new_dsp (.p_reset(reset), .m_clock(clk), .io_set(io_set), .io_A(io_A), .io_Din(io_Din),
     .io_get(io_get), .io_Dout(n_io_Dout), .CtrlRvb(1'b0), .CtrlIRQ(1'b0), .run33(run33),
     .read_req(n_rreq), .write_req(n_wreq), .vA(n_vA), .vDout(n_vDout), .vDin(n_vDin), .ack(n_ack),
+    .cap_req(), .cap_ch(), .cap_data(), .cap_ack(1'b1),
     .dma_doing(1'b0), .sw_intpl_off(sw_intpl_off), .sw_reverb_off(1'b1), .sw_spuenv_off(1'b0),
     .voice_out_L(n_outL), .voice_out_R(n_outR), .disp_env(n_env), .halt_code(n_halt), .dbg(n_dbg));
 

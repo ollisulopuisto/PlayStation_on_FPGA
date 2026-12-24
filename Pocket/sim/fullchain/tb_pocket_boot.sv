@@ -612,6 +612,9 @@ module tb_pocket_boot;
                 automatic integer fr = $fopen({outdir, "/ram.hex"}, "w");
                 for (int i = 0; i < 524288; i++) $fdisplay(fr, "%h%h", ref_mem[2 * i + 1], ref_mem[2 * i]);
                 $fclose(fr);
+                fr = $fopen({outdir, "/sound.hex"}, "w"); // sound RAM, one halfword a line
+                for (int i = 0; i < 262144; i++) $fdisplay(fr, "%h", ref_mem[25'h180000 + i]);
+                $fclose(fr);
             end
             dump_frame(99997); finish_report(); $finish;
         end
