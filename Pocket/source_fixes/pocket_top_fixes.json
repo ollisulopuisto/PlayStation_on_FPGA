@@ -739,6 +739,69 @@
       "why": "See T27.",
       "old": "\t\tvoice_L = spu.voice_out_L;\n\t\tvoice_R = spu.voice_out_R;\n",
       "new": "\t\tvoice_L = spu.voice_out_L + (21#xa.out_l); // T25\n\t\tvoice_R = spu.voice_out_R + (21#xa.out_r);\n"
+    },
+    {
+      "id": "T28",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "Room on the chip. FindCurTrack searched for the current track, but there is no track list (numtracks is never set, getTD always answers 00:02:00) and CurTrack only selects one of its equal answers. The three wait counters had 28 bits; the longest wait, 0x1F3920, needs 21.",
+      "old": "\tstage FindCurTrack {\n\t\treg current<24>;\n\t\tfirst_state st1;\n\t\tstate st1 par{\n\t\t\t// current = msf2sec(time);\n\t\t\tcurrent := time2sector(SetSectorPlay[0], SetSectorPlay[1], SetSectorPlay[2]).time2sector_ret;\n\t\t\tCurTrack := 1;\n\t\t\tgoto st2;\n\t\t}\n\t\tstate st2 par{\n\t\t\tif((CurTrack-ResultTN[1])<7>){ // CurTrack < ResultTN[1]\n\t\t\t\tgetTD(CurTrack+1);\n\t\t\t\tResultTD[2] := getTD_ret2;\n\t\t\t\tResultTD[1] := getTD_ret1;\n\t\t\t\tResultTD[0] := getTD_ret0;\n\t\t\t\tgoto st3;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t}\n\t\tstate st3 par{\n\t\t\ttime2sector(ResultTD[2], ResultTD[1], ResultTD[0]);\n\t\t\tif(((time2sector_ret - current) - 150)<23>==0b0){ // (sect - current) >= 150\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tCurTrack++;\n\t\t\t\tgoto st2;\n\t\t\t}\n\t\t}\n\t}\n\n",
+      "new": "\tstage FindCurTrack {\n\t\tfinish; // T28\n\t}\n\n"
+    },
+    {
+      "id": "T28b",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\treg int_wait_count<28>;\n",
+      "new": "\t\treg int_wait_count<21>; // T28\n"
+    },
+    {
+      "id": "T28b2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\t\tint_wait_count := int_wait_max;\n",
+      "new": "\t\t\tint_wait_count := int_wait_max<20:0>;\n"
+    },
+    {
+      "id": "T28c",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\treg play_int_wait_count<28>;\n",
+      "new": "\t\treg play_int_wait_count<21>; // T28\n"
+    },
+    {
+      "id": "T28c2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\t\tplay_int_wait_count := play_int_wait_max;\n",
+      "new": "\t\t\tplay_int_wait_count := play_int_wait_max<20:0>;\n"
+    },
+    {
+      "id": "T28d",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\treg read_int_wait_count<28>;\n",
+      "new": "\t\treg read_int_wait_count<21>; // T28\n"
+    },
+    {
+      "id": "T28d2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\t\tread_int_wait_count := read_int_wait_max;\n",
+      "new": "\t\t\tread_int_wait_count := read_int_wait_max<20:0>;\n"
     }
   ],
   "options": [

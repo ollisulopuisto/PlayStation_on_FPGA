@@ -132,6 +132,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp compile.log "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
           cp output_files/ap_core.sta.summary output_files/ap_core.fit.summary "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
+          gzip -c output_files/ap_core.map.rpt > "$GITHUB_WORKSPACE/out/ap_core.map.rpt.gz" || true  # size per module
+          gzip -c output_files/ap_core.fit.rpt > "$GITHUB_WORKSPACE/out/ap_core.fit.rpt.gz" || true
           echo ${{ matrix.seed }} > "$GITHUB_WORKSPACE/out/seed.txt"
           set +e
           python3 "$GITHUB_WORKSPACE/tools/pocket/check_sta.py" output_files | tee "$GITHUB_WORKSPACE/out/closure.txt"
