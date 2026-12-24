@@ -111,8 +111,11 @@ module spu_dsp_shared (
     wire         pwe    = cpu_pwe || fetch_lwe;
     wire  [7:0]  pwaddr = cpu_pwe ? {cpu_v, cpu_r} : {fetch_lv, R_LOOP};
     wire  [15:0] pwdata = cpu_pwe ? cpu_pdata : fetch_ldata;
+    // pram_eng and the voice state are block RAMs read on the falling edge: their address
+    // depends only on the registers cv and es, and the data is there before the next rising
+    // edge, as with an asynchronous read. pram_cpu stays an MLAB: its address is the CPU bus.
     (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] pram_cpu [0:255];
-    (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] pram_eng [0:255];
+    (* ramstyle = "M10K, no_rw_check" *) logic [15:0] pram_eng [0:255];
     // Fetch unit needs start and loop addresses at the same time: one RAM each
     // (Quartus 25.1 crashes splitting a RAM with two asynchronous read ports).
     (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] fet_start [0:31];
@@ -336,7 +339,7 @@ module spu_dsp_shared (
         logic [7:0]  tick_done;
     } vstate_t;
     localparam int SW = $bits(vstate_t);
-    (* ramstyle = "MLAB, no_rw_check" *) logic [SW-1:0] sram [0:31];
+    (* ramstyle = "M10K, no_rw_check" *) logic [SW-1:0] sram [0:31];
     logic    swe;
     logic [4:0] swv;
     vstate_t swdata;
@@ -363,7 +366,8 @@ module spu_dsp_shared (
     } estate_t;
     estate_t es;
     logic [4:0]  cv;
-    wire [SW-1:0] sram_rd = sram[cv];
+    logic [SW-1:0] sram_rd;
+    always @(negedge m_clock) sram_rd <= sram[cv];
     vstate_t     w;
     logic        env_tick;           // tick being processed is an envelope tick
     logic [15:0] ads, sr, voll, volr, pitch;
@@ -400,7 +404,8 @@ module spu_dsp_shared (
         E_OUT1:  eng_preg = R_VOLL;
         default: eng_preg = R_VOLR;
     endcase
-    wire [15:0] pe_rd   = pram_eng[{cv, eng_preg}];
+    logic [15:0] pe_rd;
+    always @(negedge m_clock) pe_rd <= pram_eng[{cv, eng_preg}];
     wire [1:0]  cnt_cv  = cntv[2*cv +: 2];
 
     // BRR decode inputs
