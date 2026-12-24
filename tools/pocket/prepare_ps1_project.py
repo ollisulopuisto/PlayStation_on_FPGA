@@ -51,7 +51,7 @@ FIXES = ROOT / 'Pocket/source_fixes/pocket_top_fixes.json'
 SFLC = ROOT / 'tools/sflc/sflc.py'
 OWNED_RTL = ['Pocket/rtl/sdram128_burstn_adapter.sv', 'Pocket/audio/pocket_audio_out.sv',
              'Pocket/rtl/ram_320x240x15_dp_2k5.sv', 'Pocket/rtl/ram_320x240x15_dp_banked.sv',
-             'Pocket/rtl/pocket_gamepad_ctrl.sv']
+             'Pocket/rtl/pocket_gamepad_ctrl.sv', 'Pocket/xa/xa_audio.sv']
 SPU_SV = ['spu_dsp_shared.sv', 'DigitalSignalProcessor_shared.sv']
 # PLL outputs as core_top.v uses them: clk_50, dram_ctrl_clk, dram_clk source
 # (sdr_phy clk2x_90), clk_25 (video), clk_25_90deg (video DDR clock).
@@ -257,6 +257,8 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
                    'drawPoly.sflp': ((sfl / 'drawPoly.sflp').read_bytes(), sfl / 'drawPoly.sflp'),
                    'Cache_IR.sflp': ((sfl / 'Cache_IR.sflp').read_bytes(), sfl / 'Cache_IR.sflp'),
                    'CDROM_controller.sflp': ((sfl / 'CDROM_controller.sflp').read_bytes(), sfl / 'CDROM_controller.sflp'),
+                   'SoundProcessingUnit.sflp': ((sfl / 'SoundProcessingUnit.sflp').read_bytes(),
+                                                sfl / 'SoundProcessingUnit.sflp'),
                    'R3000A.sflp': ((sfl / 'R3000A.sflp').read_bytes(), sfl / 'R3000A.sflp'),
                    'Timer.sflp': ((sfl / 'Timer.sflp').read_bytes(), sfl / 'Timer.sflp'),
                    'DMA_GPU.sflp': ((sfl / 'DMA_GPU.sflp').read_bytes(), sfl / 'DMA_GPU.sflp')}

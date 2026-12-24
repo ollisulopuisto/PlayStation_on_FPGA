@@ -5,7 +5,7 @@
 
 Needs LLVM's llvm-mc and llvm-objcopy (LLVM_BIN, default: PATH, then Homebrew).
 No BIOS and no game: the programs and the disc image are made here.
-The runs are concurrent; each takes about a minute.
+ONLY=name,name in the environment picks some. The runs are concurrent; each takes about a minute.
 """
 import os
 import random
@@ -19,12 +19,16 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / 'xa'))
+import xa_ref  # noqa: E402
 # name: source, symbols, clock budget, needs disc, values the RESULT line must show
 BENCHES = {
     'gameloop': ('gameloop.s', {}, 12000000, False, {'ram': '852fcfe2', 'picture': '067438b6'}),
     'textured': ('gameloop.s', {'TEX': 1, 'FRAMES': 10}, 12000000, False,
                  {'ram': '0f2aef7d', 'sound': '75412a4e', 'picture': 'e2071097'}),
     'disc': ('gameloop.s', {'DISC': 2}, 12000000, True, {}),
+    'sound': ('sound.s', {}, 5000000, False, {}),
+    'xa': ('sound.s', {'XA': 1}, 7000000, True, {'word1': '00151719', 'xa': 'exact'}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
 
@@ -60,6 +64,42 @@ def make_disc(path: Path) -> int:
     return h
 
 
+XA_CODING, XA_VOLUMES = 1, (0x7fff, 0x6000)
+
+
+def make_xa_disc(path: Path) -> list:
+    """The same layout with a stream at sector 20: ours, data, other channel, data, ours, data."""
+    rnd, image, ours = random.Random(2), bytearray(), []
+    for n in range(64):
+        t = n + 150
+        head = bytes((v // 10 << 4) | v % 10 for v in (t // 4500, t // 75 % 60, t % 75))
+        kind = 'adbdad'[n - 20] if 20 <= n < 26 else 'd'
+        if kind == 'd':
+            sub, body = bytes((1, 1, 8, 0)), bytes([n]) + rnd.randbytes(2047) + bytes(280)
+        else:
+            sub = bytes((1, 1 if kind == 'a' else 2, 0x64, XA_CODING))
+            body = xa_ref.sector(rnd, XA_CODING, True)[1] + bytes(24)
+            if kind == 'a':
+                ours.append((XA_CODING, body[:2304]))
+        image += b'\0' + b'\xff' * 10 + b'\0' + head + b'\2' + sub * 2 + body
+    path.write_bytes(image)
+    return ours
+
+
+def check_xa(raw: bytes, ours: list) -> str:
+    """The sound must be silence, then the reference decoder's frames, from the first on."""
+    got = list(struct.iter_unpack('<ii', raw[:len(raw) // 8 * 8]))
+    want = list(xa_ref.output(ours, (0x80, 0, 0, 0x80), XA_VOLUMES))
+    while want and want[0] == (0, 0):
+        want.pop(0)
+    first = next((i for i, f in enumerate(got) if f != (0, 0)), None)
+    if first is None:
+        return 'silent'
+    n = min(len(got) - first, len(want))
+    wrong = sum(g != w for g, w in zip(got[first:], want))
+    return 'exact' if n >= 500 and not wrong else '%d_of_%d_frames_wrong' % (wrong, n)
+
+
 def run(name: str, sim: Path, out: Path) -> bool:
     source, symbols, cycles, disc, want = BENCHES[name]
     work = out / name
@@ -67,7 +107,12 @@ def run(name: str, sim: Path, out: Path) -> bool:
     assemble(source, symbols, work / 'rom.bin')
     args = [sim, '+slot20=%s' % (work / 'rom.bin'), '+outdir=%s' % work, '+cycles=%d' % cycles,
             '+frames_every=100000', '+wr_interval=8', '+endmagic=1', '+dchk=2000000']
-    if disc:
+    if source == 'sound.s':
+        args += ['+fast_1sec=2', '+sdram_init=0']
+    if name == 'xa':
+        ours = make_xa_disc(work / 'disc.img')
+        args += ['+slot40=%s' % (work / 'disc.img'), '+audio=1']
+    elif disc:
         want = {'word3': '%08x' % make_disc(work / 'disc.img')}
         args.append('+slot40=%s' % (work / 'disc.img'))
     log = subprocess.run(args, capture_output=True, text=True).stdout
@@ -81,6 +126,8 @@ def run(name: str, sim: Path, out: Path) -> bool:
     got = dict(re.findall(r'(\w+)=(\w+)', line))
     words = re.search(r'words (\w+) (\w+) (\w+) (\w+)', line).groups()
     got.update(('word%d' % i, w) for i, w in enumerate(words))
+    if name == 'xa':
+        got['xa'] = check_xa((work / 'audio_in.raw').read_bytes(), ours)
     bad = ['%s=%s, expected %s' % (k, got.get(k), v) for k, v in want.items() if got.get(k) != v]
     if got['scan'] != got['game']:
         bad.append('%s of %s vertical blanks reached the game' % (got['game'], got['scan']))
@@ -92,11 +139,14 @@ def run(name: str, sim: Path, out: Path) -> bool:
 
 
 def main() -> int:
+    global BENCHES
+    if os.environ.get('ONLY'):
+        BENCHES = {k: v for k, v in BENCHES.items() if k in os.environ['ONLY'].split(',')}
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     sim = Path(sys.argv[1]).resolve() / 'sim' / 'Vtb_pocket_boot'
     out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else Path(tempfile.mkdtemp(prefix='ps1bench.'))
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(6) as pool:
         ok = list(pool.map(lambda n: run(n, sim, out), BENCHES))
     print('logs:', out)
     return 0 if all(ok) else 1

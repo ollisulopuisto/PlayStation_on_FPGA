@@ -22,7 +22,7 @@
 //   +frames_every=<n> +wr_interval=<clk_74a cycles per loader word> +tout_ps=<n>
 //   +status_every=<core cycles> +sdram_init=<0|1: zero or pattern>
 //   +stop_on_runaway=<cycles to run after the first runaway PC, 0 = keep going>
-//   +fast_1sec=<1: skip most of the core's one-second start delay after the loader stages>
+//   +fast_1sec=<1: skip most of the core's one-second start delay after the loader stages; 2: nearly all>
 //   +stuck_cycles=<n: report the waiting state once the PC has not moved for n cycles, 0 = off>
 `timescale 1ns/1ps
 module tb_pocket_boot;
@@ -425,7 +425,7 @@ module tb_pocket_boot;
         wait (fast_1sec && dut.CU.exe_read_ok);
         repeat (1000) @(posedge clk_core);
         if (dut.CU.count_1sec < 26'd39000000) begin
-            force dut.CU.count_1sec = 26'd39000000;
+            force dut.CU.count_1sec = fast_1sec == 2 ? 26'd39990000 : 26'd39000000;
             @(posedge clk_core);
             release dut.CU.count_1sec;
             $display("FAST_1SEC: count_1sec advanced at cycle=%0d", cyc);

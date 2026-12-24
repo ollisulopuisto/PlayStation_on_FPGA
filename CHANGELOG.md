@@ -2,6 +2,18 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.24.2] - 2026-12-24
+
+- Streamed disc audio (XA) plays: music, speech and effects that games stream
+  from the disc. Volume, mute and the file/channel filter work. In simulation
+  the sound equals a reference decoder's, sample for sample.
+- While XA is on, the disc runs at the console's speed. Audio sectors no longer
+  reach the game as data when the filter is on.
+- The sound chip raises its interrupt: for voices, transfers and the capture
+  buffer's position. A game that waited for it stopped.
+- Not done: 8-bit XA (silent), capture buffer contents, CD audio tracks.
+- Not tried on a Pocket yet, and no commercial game was run.
+
 ## [v26.12.24.1] - 2026-12-24
 
 - The disc drive reports its position (GetlocP); it always answered zero.

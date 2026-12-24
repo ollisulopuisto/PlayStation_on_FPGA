@@ -4,12 +4,13 @@ Prepared 2026-10-11 from this source snapshot and the local MIRLO64 tree.
 
 **Implementation checkpoint:** [POCKET_START_HERE.md](POCKET_START_HERE.md). Icarus 13.0 is installed. Isolated P04 RTL elaborates in three configurations, and the two P02 cache comparisons are corrected. Simulation, live integration and fresh synthesis remain outstanding. See the [memory contract](POCKET_MEMORY_CONTRACT.md) and [implementation record](POCKET_IMPLEMENTATION.md).
 
-## Status 2026-12-23
+## Status 2026-12-24
 
 - Done: upstream merged to c2b8138; GetID restored (F11); CI builds the fitting recipe with `clut-cache` and `dcache`.
 - Done in v26.12.23.3 (simulation only): CPU runs while the GPU draws (P08, without a command FIFO: a write to GP0 waits), vertical blanks are never lost (part of P09), the known hangs T16-T24. Check with `Pocket/sim/bench/run_bench.py`.
-- Waiting: hardware test of v26.12.24.1 (disc boot, Bust-A-Move 2 frame rate against 14-20 fps before, Gran Turismo).
-- Gran Turismo (GT1): user report 2026-12-23, build not known: it stops when the race should start. Cause not known. T23 (GetlocP) and T24 (list that waits for the CPU) are candidates, not confirmed. Next (build made, run 51457522701): the `--option debug-overlay-stuck` package and a photo of the bit rows at the stop. Also missing: the sound chip's interrupt. Known gaps it may meet: movies are blank (P14), no XA sound, no semitransparency or lines (P13), sound-memory reads by DMA return nothing.
+- Done in v26.12.24.2 (simulation only): XA audio (`Pocket/xa`, part of P11) and the sound chip's interrupt (T25-T27). Open: 8-bit XA, capture buffer contents, CD audio tracks (CDDA); a voice whose envelope has ended stops reading, so it raises no interrupt (on the console it goes on).
+- Waiting: hardware test of v26.12.24.2 (XA music, disc boot, Bust-A-Move 2 frame rate against 14-20 fps before, Gran Turismo).
+- Gran Turismo (GT1): user report 2026-12-23, build not known: it stops when the race should start. Cause not known. T23 (GetlocP) and T24 (list that waits for the CPU) are candidates, not confirmed. Next (build made, run 51457522701): the `--option debug-overlay-stuck` package and a photo of the bit rows at the stop. The sound chip's interrupt and XA sound are in since v26.12.24.2, also candidates. Known gaps it may meet: movies are blank (P14), no semitransparency or lines (P13), sound-memory reads by DMA return nothing.
 - Open: REPLAY freeze, sound distortion, 50 MHz timing, reverb (see POCKET_PS1_BUILD.md).
 
 ## Objective and assessment
