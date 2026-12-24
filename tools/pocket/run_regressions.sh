@@ -115,6 +115,7 @@ for name in "${TESTS[@]}"; do
     case "$verdict" in
         PASS*) echo "   $verdict" ;;
         *)     echo "   $verdict, log: $LOG_DIR/$name.log"
+               tail -n 30 "$LOG_DIR/$name.log" | sed 's/^/   | /'
                failures=$((failures + 1)) ;;
     esac
 done

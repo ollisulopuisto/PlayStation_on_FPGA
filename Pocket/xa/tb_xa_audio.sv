@@ -61,7 +61,7 @@ module tb_xa_audio;
         if (t0 < 26660 || t0 > 26674) begin $display("pace: %0d us", t0); bad = bad + 1; end
     end endtask
     initial begin
-        void'($value$plusargs("s=%s", fs)); void'($value$plusargs("w=%s", fw));
+        if (!$value$plusargs("s=%s", fs) || !$value$plusargs("w=%s", fw)) $display("FAIL: +s and +w are needed");
         $readmemh(fs, sdat); $readmemh(fw, want);
         repeat (4) @(posedge clk); rst <= 0; check <= 1;
         for (s = 0; s < SECTORS; s = s + 1) put(s);

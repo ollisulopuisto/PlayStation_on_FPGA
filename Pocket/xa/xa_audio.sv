@@ -83,7 +83,8 @@ module xa_audio (
     // ---------------- multiply-accumulate ----------------
     // Registers: 0/1 left, 2/3 right (old and older, swapped by tog), 4/5 interpolated, 6/7 mixed.
     (* ramstyle = "MLAB, no_rw_check" *) logic signed [15:0] rf [0:7];
-    initial for (int i = 0; i < 8; i++) rf[i] = '0;
+    integer i;
+    initial for (i = 0; i < 8; i = i + 1) rf[i] = 16'sd0;
     logic signed [32:0] acc, m;
     logic signed [15:0] k;
     logic [2:0]  ra;
