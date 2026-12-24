@@ -2,6 +2,72 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.24.4] - 2026-12-24
+
+- Voices and sound uploads no longer go wrong when the memory is busy. The
+  sound chip repeated a waiting request with address 0, and the upload dropped
+  halfwords. Both bugs came with putting sound memory into the shared SDRAM and
+  are in all earlier builds of this fork that do so. The `textured` bench had
+  a faulty upload's checksum as its expected value; it now has the right one.
+- The sound chip writes its capture buffers: disc sound left and right, voices
+  1 and 3. Games use them for lip movement, level meters and echo.
+- Games can read sound memory by DMA. The transfer used to end without data.
+- All 16 seeds (normal and diagnostic) fit and meet timing; the packaged ones
+  have +2.12 and +1.65 ns setup, +0.12 and +0.07 ns hold.
+- Not tried on a Pocket yet.
+
+## [v26.12.24.3] - 2026-12-24
+
+- Streamed disc audio with 8-bit samples plays; it was silent. In simulation
+  mono and stereo equal the reference decoder's output, sample for sample.
+- Not tried on a Pocket yet.
+
+## [v26.12.24.2] - 2026-12-24
+
+- Streamed disc audio (XA) plays: music, speech and effects that games stream
+  from the disc. Volume, mute and the file/channel filter work. In simulation
+  the sound equals a reference decoder's, sample for sample.
+- While XA is on, the disc runs at the console's speed. Audio sectors no longer
+  reach the game as data when the filter is on.
+- The sound chip raises its interrupt: for voices, transfers and the capture
+  buffer's position. A game that waited for it stopped.
+- It fits: the first version needed 3-10 logic blocks more than the chip has.
+  Two sound register copies moved to block RAM, and disc logic without effect
+  is gone. All 16 seeds (normal and diagnostic) fit and meet timing; the
+  packaged ones have +1.85 and +1.92 ns setup, +0.03 and +0.06 ns hold.
+- Not done: 8-bit XA (silent), capture buffer contents, CD audio tracks.
+- Not tried on a Pocket yet, and no commercial game was run.
+
+## [v26.12.24.1] - 2026-12-24
+
+- The disc drive reports its position (GetlocP); it always answered zero.
+- A drawing list that waits for the CPU to add its end no longer stops the
+  machine.
+- The build fits reliably again. The chip is 98 % full and most seeds failed
+  routing; with the new fitter profile `area-route-std`, now the default, all
+  eight seeds fit and meet timing (best +2.4 ns).
+- The build makes a package when at least one seed is good. One failed seed
+  used to skip it.
+- Not tried on a Pocket yet, and no commercial game was run.
+
+## [v26.12.23.3] - 2026-12-23
+
+- Faster: the CPU keeps running while the GPU draws (`cpu-during-draw`, on in
+  the build). Same picture, memory and sound data in simulation, in 36 % fewer
+  clocks for plain polygons and 19 % fewer with textures and sound transfers.
+  Disc data also arrives sooner, because the drive no longer waits for the GPU.
+- Games keep time: a vertical blank that began while the GPU was drawing was
+  lost (1 of 4 arrived in the test). All arrive now.
+- Things that froze the whole machine no longer do: unknown I/O addresses, GPU
+  control commands and disc commands, long polylines, an interrupt or system
+  call inside another one, waiting for a timer's "reached" flag, and reading
+  sound memory by DMA (it ends, but the data is not transferred yet).
+- GPU picture transfers are recognised under all their command codes.
+- The disc loader hands words over through a FIFO (`sram-loader-fifo`, on in
+  the build).
+- New test programs for the simulator, `Pocket/sim/bench/`. They need no BIOS.
+- Not tried on a Pocket yet, and no commercial game was run.
+
 ## [v26.12.23.2] - 2026-12-23
 
 - The Pocket build reads the timing report of the Quartus version it uses. It

@@ -15,6 +15,9 @@ declare DigitalSignalProcessor
 	output vA<18>, vDout<16>;
 	input vDin<16>;
 	instrin ack;
+	instrout cap_req;
+	output cap_ch, cap_data<16>;
+	instrin cap_ack;
 	input dma_doing;
 	instrin sw_intpl_off, sw_reverb_off, sw_spuenv_off;
 	output voice_out_L<21>, voice_out_R<21>;
