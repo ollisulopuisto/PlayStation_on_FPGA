@@ -12,6 +12,8 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 - The sound chip writes its capture buffers: disc sound left and right, voices
   1 and 3. Games use them for lip movement, level meters and echo.
 - Games can read sound memory by DMA. The transfer used to end without data.
+- All 16 seeds (normal and diagnostic) fit and meet timing; the packaged ones
+  have +2.12 and +1.65 ns setup, +0.12 and +0.07 ns hold.
 - Not tried on a Pocket yet.
 
 ## [v26.12.24.3] - 2026-12-24
