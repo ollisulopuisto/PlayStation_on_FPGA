@@ -6,7 +6,8 @@
                         sector) and expect.hex (the 44.1 kHz output frames, LLLLRRRR)
 
 XA-ADPCM as in the CD-ROM XA format: 18 groups of 128 bytes; bytes 4-11 of a group hold filter
-and shift of its 8 units, bytes 16-127 the 28 x 4 bytes of nibbles.
+and shift of its 8 units, bytes 16-127 the 28 x 4 bytes of nibbles. With 8-bit samples (coding
+bit 4) a group has 4 units, their filter and shift in bytes 4-7, one byte per sample.
 """
 import random
 import sys
@@ -32,19 +33,19 @@ def frames(sectors):
     """Decoded (left, right) frames; right equals left for mono."""
     state = [[0, 0], [0, 0]]
     for coding, data in sectors:
-        stereo = coding & 1
+        stereo, eight = coding & 1, coding >> 4 & 1
         for g in range(0, 2304, 128):
             group = data[g:g + 128]
-            for u in range(0, 8, 2 if stereo else 1):
+            for u in range(0, 4 if eight else 8, 2 if stereo else 1):
                 for s in range(28):
-                    byte, out = group[16 + 4 * s + (u >> 1)], []
+                    out = []
                     for ch in range(2 if stereo else 1):
                         par, st = group[4 + u + ch], state[ch]
-                        nib = byte >> 4 if (u + ch) & 1 else byte & 15
-                        nib = nib - 16 if nib & 8 else nib
+                        byte = group[16 + 4 * s + (u + ch if eight else u >> 1)]
+                        top = s16(byte << 8 if eight else (byte << 8 if (u + ch) & 1 else byte << 12) & 0xf000)
                         shift, flt = par & 15, par >> 4 & 3
                         shift = 9 if shift > 12 else shift
-                        new = clamp(((nib << 12) >> shift) + ((st[0] * F0[flt] + st[1] * F1[flt] + 32) >> 6))
+                        new = clamp((top >> shift) + ((st[0] * F0[flt] + st[1] * F1[flt] + 32) >> 6))
                         st[1], st[0] = st[0], new
                         out.append(new)
                     yield coding >> 2 & 1, out[0], out[-1]
@@ -75,7 +76,7 @@ def sector(rnd, coding, tone=False):
     data = bytearray(rnd.randbytes(2304))
     for g in range(0, 2304, 128):
         for u in range(8):
-            data[g + 4 + u] = rnd.randrange(4) << 4 | (rnd.randrange(3, 13) if tone else rnd.randrange(16))
+            data[g + 4 + u] = rnd.randrange(4) << 4 | (rnd.randrange(9) if coding & 16 else rnd.randrange(3, 13) if tone else rnd.randrange(16))
         data[g:g + 4], data[g + 12:g + 16] = data[g + 4:g + 8], data[g + 8:g + 12]
     return coding, bytes(data)
 
@@ -84,6 +85,8 @@ CASES = {  # coding bytes, attenuators LL LR RL RR, CD volume left right
     'stereo': ([1, 1], (0x80, 0, 0, 0x80), (0x7fff, 0x7fff)),
     'mono': ([0], (0x80, 0, 0, 0x80), (0x4000, 0x7fff)),
     'slow': ([5], (0x80, 0, 0, 0x80), (0x7fff, 0x3000)),
+    'stereo8': ([0x11, 1], (0x80, 0, 0, 0x80), (0x7fff, 0x7fff)),
+    'mono8': ([0, 0x14], (0x80, 0, 0, 0x80), (0x7fff, 0x7fff)),
     'matrix': ([1], (0x40, 0x20, 0xff, 0x33), (0x6000, 0xa000)),
 }
 

@@ -2,6 +2,12 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.24.3] - 2026-12-24
+
+- Streamed disc audio with 8-bit samples plays; it was silent. In simulation
+  mono and stereo equal the reference decoder's output, sample for sample.
+- Not tried on a Pocket yet.
+
 ## [v26.12.24.2] - 2026-12-24
 
 - Streamed disc audio (XA) plays: music, speech and effects that games stream

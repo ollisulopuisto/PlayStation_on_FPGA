@@ -6,8 +6,7 @@
 // order it is played, so 8 KB hold 3.5 sectors. One serial multiply-accumulate unit does
 // all arithmetic (no DSP block): 16 products of 18 clocks, of about 900 clocks per tick.
 // Byte 0 of a group (a copy of byte 4) is replaced by the sector's coding byte.
-// Not done: 8-bit samples (played as silence), emphasis, the console's 29-tap resampling
-// filter (linear interpolation here). Reference model: xa_ref.py.
+// Not done: emphasis, the console's 29-tap resampling filter (linear interpolation here). Reference model: xa_ref.py.
 module xa_audio (
     input  wire        p_reset, m_clock,
     input  wire        run33,                    // 33.8688 MHz enable
@@ -73,11 +72,14 @@ module xa_audio (
     logic [3:0]  pc, cnt;
     wire  [3:0]  next_phase = {1'b0, phase} + (half ? 4'd3 : 4'd6);
     wire  [3:0]  wrapped    = next_phase - 4'd7;
+    // 8-bit groups have 4 units of whole bytes: unit counts in steps of 2 (mono) or 4 (stereo).
+    wire  [3:0]  unit_next  = {1'b0, unit} + (4'd1 << (2'(stereo) + 2'(eight)));
     always @* case (f)
         3'd0:    rofs = 7'd0;
-        3'd1:    rofs = 7'd4 + {4'd0, unit};
-        3'd2:    rofs = {smp + 5'd4, unit[2:1]};
-        default: rofs = 7'd4 + {4'd0, unit[2:1], 1'b1};
+        3'd1:    rofs = {smp + 5'd4, unit[2:1]};             // before the coding byte is known
+        3'd2:    rofs = 7'd4 + (eight ? {5'd0, unit[2:1]} : {4'd0, unit});
+        3'd3:    rofs = 7'd4 + (eight ? {5'd0, unit[2], 1'b1} : {4'd0, unit[2:1], 1'b1});
+        default: rofs = {smp + 5'd4, unit[2], eight | unit[1]};   // right channel's byte: stays in q
     endcase
 
     // ---------------- multiply-accumulate ----------------
@@ -92,7 +94,8 @@ module xa_audio (
     wire  signed [15:0] rd = rf[ra];
     wire         ch    = pc[3:0] >= 4'd3;        // decoding: right channel
     wire  [7:0]  p     = ch ? par_r : par;
-    wire  [3:0]  nib   = eight ? 4'd0 : (ch || (!stereo && unit[0])) ? data[7:4] : data[3:0];
+    wire  [7:0]  b     = ch ? q : data;
+    wire  [7:0]  top   = eight ? b : {(ch || (!stereo && unit[0])) ? b[7:4] : b[3:0], 4'd0};
     wire  [3:0]  shift = p[3:0] > 4'd12 ? 4'd9 : p[3:0];
     function automatic logic signed [15:0] weight(input logic [2:0] n);
         case (n)
@@ -156,14 +159,14 @@ module xa_audio (
                 f <= f + 3'd1;
                 case (f)
                     3'd1: begin stereo <= q[0]; half <= q[2]; eight <= q[4]; end
-                    3'd2: par <= q;
-                    3'd3: data <= q;
+                    3'd2: data <= q;
+                    3'd3: par <= q;
                     3'd4: begin par_r <= q; pc <= 4'd0; st <= LOAD; end
                     default: ;
                 endcase
             end
             LOAD: begin
-                m <= nibble_term ? {{17{nib[3]}}, nib, 12'd0} : {{17{rd[15]}}, rd};
+                m <= nibble_term ? {{17{top[7]}}, top, 8'd0} : {{17{rd[15]}}, rd};
                 k <= kc; cnt <= 4'd0; st <= MUL;
                 if (first) acc <= 33'sh2000;
             end
@@ -178,8 +181,8 @@ module xa_audio (
                 if ((pc == 4'd2 && !stereo) || pc == 4'd5) begin   // the frame is decoded: next position
                     pc <= 4'd6; tog <= ~tog;
                     if (smp == 5'd27) begin
-                        smp <= '0; unit <= unit + (stereo ? 3'd2 : 3'd1);
-                        if (unit[2:1] == 2'd3 && (stereo || unit[0]) && used != 6'd0) rg <= rg + 6'd1;
+                        smp <= '0; unit <= unit_next[2:0];
+                        if (unit_next[3] && used != 6'd0) rg <= rg + 6'd1;
                     end else smp <= smp + 5'd1;
                 end
                 if (pc == 4'd14) out_l <= res;
