@@ -235,8 +235,8 @@ verilator --lint-only --top-module Cache_IR /tmp/Cache_IR.sv
 verilator --lint-only --top-module Cache_Texture /tmp/Cache_Texture.sv
 ```
 
-`.github/workflows/sflc.yml` adds the local regression to CI without downloading
-the proprietary compiler. The **earlier** 13-group selector snapshot passed Linux CI in run
+`.github/workflows/checks.yml` runs the local regression in CI (through
+`tools/pocket/run_regressions.sh`) without downloading the proprietary compiler. The **earlier** 13-group selector snapshot passed Linux CI in run
 [38222767443](https://github.com/ollisulopuisto/PlayStation_on_FPGA/actions/runs/38222767443)
 on isolated branch `sfl-oracle-20261012`, commit `c2da886`. This includes the final
 selector implementation and fixture corrections. The matching native oracle
