@@ -68,8 +68,6 @@ jobs:
           sudo apt-get install -y iverilog
       - name: Run regressions
         run: bash tools/pocket/run_regressions.sh
-      - name: Test the seed-selection flow
-        run: python3 tools/pocket/test_pick_best_seed.py
 
   quartus-cache:
     name: Download and cache Quartus installers

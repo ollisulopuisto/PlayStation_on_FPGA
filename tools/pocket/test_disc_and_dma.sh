@@ -5,6 +5,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 work="$(mktemp -d "${TMPDIR:-/tmp}/pocket_sflp.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
 python3 tools/pocket/prepare_core_sources.py "$work/src" > "$work/prepare.log"
 sfl() { (cd "$work/src" && python3 -I "$OLDPWD/tools/sflc/sflc.py" --register-banks "$1.sflp" > "$work/$1.sv"); }
 case "$1" in

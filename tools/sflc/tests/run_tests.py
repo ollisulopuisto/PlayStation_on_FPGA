@@ -42,10 +42,12 @@ class CompilerTests(unittest.TestCase):
         out = self.build / (top + '.vvp')
         subprocess.run(['iverilog', '-g2012', '-s', top, '-o', str(out), *paths, str(bench)],
                        check=True, capture_output=True, text=True, timeout=30)
-        return subprocess.run(['vvp', str(out)], capture_output=True, text=True, timeout=30)
+        return subprocess.run(['vvp', str(out)], capture_output=True, text=True, timeout=30, check=False)
 
     def test_01_parse_original_sources(self):
-        files = sorted(ROOT.rglob('*.sflp'))
+        build = ROOT / 'Pocket/build'  # prepared projects hold patched copies
+        files = sorted(p for p in ROOT.rglob('*.sflp') if build not in p.parents)
+        self.assertGreater(len(files), 40)
         for path in files:
             with self.subTest(path=path.relative_to(ROOT)):
                 sflp_parse.parse_file(path, ())
