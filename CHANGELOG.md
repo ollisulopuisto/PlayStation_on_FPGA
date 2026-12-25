@@ -4,6 +4,13 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
 ## [v26.12.25.1] - 2026-12-25
 
+- Two commands of the 3D unit that games use for coloured light and fog, CDP
+  and DCPL, no longer stop the core for good. Upstream left them out.
+- Distant scenery is sorted correctly: the average depth of a triangle became
+  0 when its corners were further away than about 10,900.
+- An instruction the CPU does not know raises the console's exception, and an
+  unknown 3D command does nothing. Both used to stop the core.
+- Pocket/gte compares the 3D unit with results recorded on a console.
 - Games keep running while the disc loads. The CPU used to stand still until a
   whole sector had come from the SD card. In simulation the disc test takes
   20 % fewer clocks, and with a slow card (2 ms per block) a streaming test
@@ -17,6 +24,8 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   Games with one track need nothing.
 - The disc answers how many tracks it has and where they start.
 - Pausing the disc no longer raises a sound interrupt that nobody asked for.
+- Builds with hold or pulse-width violations are no longer packaged. Pull
+  requests run lint and all regressions; build actions are pinned.
 - Not tried on a Pocket yet.
 
 ## [v26.12.24.4] - 2026-12-24

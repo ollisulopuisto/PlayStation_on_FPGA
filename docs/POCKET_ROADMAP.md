@@ -4,7 +4,7 @@ Prepared 2026-10-11 from this source snapshot and the local MIRLO64 tree.
 
 **Implementation checkpoint:** [POCKET_START_HERE.md](POCKET_START_HERE.md). Icarus 13.0 is installed. Isolated P04 RTL elaborates in three configurations, and the two P02 cache comparisons are corrected. Simulation, live integration and fresh synthesis remain outstanding. See the [memory contract](POCKET_MEMORY_CONTRACT.md) and [implementation record](POCKET_IMPLEMENTATION.md).
 
-## Status 2026-12-24
+## Status 2026-12-25
 
 - Done: upstream merged to c2b8138; GetID restored (F11); CI builds the fitting recipe with `clut-cache` and `dcache`.
 - Done in v26.12.23.3 (simulation only): CPU runs while the GPU draws (P08, without a command FIFO: a write to GP0 waits), vertical blanks are never lost (part of P09), the known hangs T16-T24. Check with `Pocket/sim/bench/run_bench.py`.
@@ -12,6 +12,8 @@ Prepared 2026-10-11 from this source snapshot and the local MIRLO64 tree.
 - Builds of v26.12.24.4 (d6c21b9): 51548970027 (normal, seed 8) and 51548975065 (diagnostic, seed 8). 18,152-18,275 of 18,480 ALMs, so there is almost no room for more logic; the size per module is in each build artifact (`ap_core.map.rpt.gz`, `ap_core.fit.rpt.gz`).
 - Waiting: hardware test of v26.12.24.4 (XA music, disc boot, Bust-A-Move 2 frame rate against 14-20 fps before, Gran Turismo).
 - Gran Turismo (GT1): user report 2026-12-23, build not known: it stops when the race should start. Cause not known. T23 (GetlocP) and T24 (list that waits for the CPU) are candidates, not confirmed. Next (newest build: run 51548975065): the `--option debug-overlay-stuck` package and a photo of the bit rows at the stop. The sound chip's interrupt and XA sound are in since v26.12.24.2, also candidates. Known gaps it may meet: movies are blank (P14), no semitransparency or lines (P13), sound-memory reads by DMA return nothing.
+- Done in v26.12.25.1 (simulation only): the 3D unit's missing commands CDP and DCPL (T40; they stopped the CPU for good, so they are the best lead for the GT1 stop, not confirmed), AVSZ3 (T41), exceptions for unknown instructions (T42). `Pocket/gte/run_gte_tests.sh` compares with results recorded on a console; the remaining differences (mostly saturation and flags) are being worked on.
+- Done in v26.12.25.1: CI hardening (`checks.yml`, pinned actions, checked inputs, hold and pulse-width checks). Open: the audio and SDRAM benches do not run in CI; fix T29g needs `--option dcache`, so preparing without it fails.
 - Open: REPLAY freeze, sound distortion, 50 MHz timing, reverb (see POCKET_PS1_BUILD.md).
 
 ## Objective and assessment
@@ -136,7 +138,7 @@ flowchart LR
 
 ## What to borrow from MIRLO64
 
-Read-only donor inspected at `/Users/dst/Documents/koodi/MIRLO64`, HEAD `1ab630b989cd4862ea20cb323f47c6087972b4ef`. The only reported untracked files were tool installers. Pin a donor revision and preserve file-specific notices if copying.
+Read-only donor inspected: the MIRLO64 repository, HEAD `1ab630b989cd4862ea20cb323f47c6087972b4ef`. The only reported untracked files were tool installers. Pin a donor revision and preserve file-specific notices if copying.
 
 | Donor files | Useful content | Adaptation boundary |
 |---|---|---|

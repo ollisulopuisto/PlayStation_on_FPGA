@@ -1306,6 +1306,168 @@
       "why": "See T32.",
       "old": "\tstage clear_transbuf {\n\t\tpar{\n\t\t\treg_wr ca<12>;\n\t\t\tTransfer.write(ca, 0x00);\n\t\t\tca++;\n\t\t\tif(/&ca) finish;\n\t\t}\n\t}\n\n",
       "new": ""
+    },
+    {
+      "id": "T40",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "The console's CDP (0x14) and DCPL (0x29) commands were missing and stopped the core. Both are the tail of NCDS: enter its states later.",
+      "old": "\tinstrin RTPS, RTPT, MVMVA, DPCS, DPCT, INTPL, SQR, NCS, NCT, NCDS, NCDT, NCCS, NCCT, CC, NCLIP, AVSZ3, AVSZ4, OP, GPF, GPL;\n",
+      "new": "\tinstrin RTPS, RTPT, MVMVA, DPCS, DPCT, INTPL, SQR, NCS, NCT, NCDS, NCDT, NCCS, NCCT, CC, NCLIP, AVSZ3, AVSZ4, OP, GPF, GPL, CDP, DCPL;\n"
+    },
+    {
+      "id": "T40.2",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\tstage_name NCD_stg { task ncds(); task ncdt(); }\n",
+      "new": "\tstage_name NCD_stg { task ncds(); task ncdt(); task cdp(); task dcpl(); }\n"
+    },
+    {
+      "id": "T40.3",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\tinstruct NCDT generate NCD_stg.ncdt();\n\tinstruct NCCS generate NCC_stg.nccs();\n",
+      "new": "\tinstruct NCDT generate NCD_stg.ncdt();\n\tinstruct CDP generate NCD_stg.cdp(); // T40\n\tinstruct DCPL generate NCD_stg.dcpl();\n\tinstruct NCCS generate NCC_stg.nccs();\n"
+    },
+    {
+      "id": "T40.4",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\tNCD_stg.ncds | NCD_stg.ncdt |\n",
+      "new": "\t\tNCD_stg.ncds | NCD_stg.ncdt | NCD_stg.cdp | NCD_stg.dcpl |\n"
+    },
+    {
+      "id": "T40.5",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\t\tncd_st := 0;\n\t\t\tgoto st_vset;\n",
+      "new": "\t\t\tncd_st := NCD_stg.dcpl || NCD_stg.cdp; // T40: CDP skips the light matrix, DCPL the colour matrix too\n\t\t\tany{\n\t\t\t\tNCD_stg.cdp : goto st_mac1_2;\n\t\t\t\tNCD_stg.dcpl : goto st_mac_3;\n\t\t\t\telse : goto st_vset;\n\t\t\t}\n"
+    },
+    {
+      "id": "T40.6",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\t\tif(NCD_stg.ncds | (ncd_v==2)){\n\t\t\t\tgenerate MACtoIR.do(0b1);\n",
+      "new": "\t\t\tif(^NCD_stg.ncdt | (ncd_v==2)){\n\t\t\t\tgenerate MACtoIR.do(op<10>);\n"
+    },
+    {
+      "id": "T40",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "Decode CDP and DCPL; keep the mode bits of a running GTE command.",
+      "old": "\t\tgte_op := ex_opcode;\n",
+      "new": "\t\tif(op==0x12) gte_op := ex_opcode; // T40: a running command keeps its own mode bits\n"
+    },
+    {
+      "id": "T40.2",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\t\t\t\t\tfunct==0x3F : gte.NCCT();\n\t\t\t\t\t\telse : par{\n",
+      "new": "\t\t\t\t\t\tfunct==0x3F : gte.NCCT();\n\t\t\t\t\t\tfunct==0x14 : gte.CDP(); // T40\n\t\t\t\t\t\tfunct==0x29 : gte.DCPL();\n\t\t\t\t\t\telse : par{\n"
+    },
+    {
+      "id": "T41",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "AVSZ3 summed the three depths in 16 bits and multiplied them as signed: from about 10,900 per corner on the average depth became 0. It now shares AVSZ4's stage, and both report a result that does not fit MAC0.",
+      "old": "\tstage_name AVSZ3_stg { task do(); }\n\tstage_name AVSZ4_stg { task do(); }\n",
+      "new": "\t\tstage_name AVSZ4_stg { task do(); task do3(); }\n"
+    },
+    {
+      "id": "T41.2",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T41.",
+      "old": "\tinstruct AVSZ3 generate AVSZ3_stg.do();\n",
+      "new": "\tinstruct AVSZ3 generate AVSZ4_stg.do3();\n"
+    },
+    {
+      "id": "T41.3",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T41.",
+      "old": "\t\tAVSZ3_stg.do | AVSZ4_stg.do |\n",
+      "new": "\t\tAVSZ4_stg.do3 | AVSZ4_stg.do |\n"
+    },
+    {
+      "id": "T41.4",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T41.",
+      "old": "\tstage AVSZ3_stg {\n\t\treg sz3_add<16>;\n\t\tmul_s16 avsz3_smul;\n\t\tgte_LIMIT lim_AVSZ3;\n\t\tfirst_state st_init;\n\n\t\tpar{\n\t\t\tinstruct lim_AVSZ3.set_FLAG set_FLAG(lim_AVSZ3.FLAG);\n\t\t\tif(0b0){\n\t\t\t\tlim_AVSZ3.limB1(0,0); lim_AVSZ3.limB2(0,0); lim_AVSZ3.limB3(0,0);\n\t\t\t\tlim_AVSZ3.limC1(0); lim_AVSZ3.limC2(0); lim_AVSZ3.limC3(0);\n\t\t\t}\n\t\t}\n\n\t\tstate st_init par{\n\t\t\treset_FLAG();\n\t\t\tsz3_add := SZ1 + SZ2 + SZ3;\n\t\t\tgoto st_mac0;\n\t\t}\n\t\tstate st_mac0 par{\n\t\t\tsel t<32>;\n\t\t\tt = avsz3_smul.con(ZSF3, sz3_add).dout;\n\t\t\tset_MAC0(t);\n\t\t\t// OTZ = limD(t >> 12);\n\t\t\tset_OTZ(lim_AVSZ3.limD(32#t<31:12>).limD_ret);\n\t\t\tgoto st_init;\n\t\t\tfinish;\n\t\t}\n\t}\n\n",
+      "new": "\t// T41: AVSZ3 runs in AVSZ4_stg (its 16-bit sum wrapped and turned negative)\n"
+    },
+    {
+      "id": "T41.5",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T41.",
+      "old": "\t\t\tsz4_sum := (0b00||SZ0) + (0b00||SZ1) + (0b00||SZ2) + (0b00||SZ3); // [16][17][18][19]<16>\n",
+      "new": "\t\t\tsz4_sum := (0b00||(SZ0 & (16#AVSZ4_stg.do))) + (0b00||SZ1) + (0b00||SZ2) + (0b00||SZ3); // [16][17][18][19]<16>\n"
+    },
+    {
+      "id": "T41.6",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T41.",
+      "old": "\t\t\tt = avsz4_smul.con(32#ZSF4, 14#0b0||sz4_sum).dout; // signed c[30]<15:0>\n\t\t\tset_MAC0(t<31:0>); // [24]\n\t\t\t// OTZ = limD(t >> 12);\n\t\t\tset_OTZ(lim_AVSZ4.limD(32#t<31:12>).limD_ret); // [7]\n",
+      "new": "\t\t\tsel zsf<16>;\n\t\t\tif(AVSZ4_stg.do) zsf = ZSF4;\n\t\t\telse             zsf = ZSF3;\n\t\t\tt = avsz4_smul.con(32#zsf, 14#0b0||sz4_sum).dout; // signed c[29], c[30]\n\t\t\tif(t<33:31>!=(3#t<33>)) set_FLAG(15#0b0 || ^t<33> || t<33> || 15#0b0); // does not fit MAC0\n\t\t\tset_MAC0(t<31:0>); // [24]\n\t\t\t// OTZ = limD(t >> 12);\n\t\t\tset_OTZ(lim_AVSZ4.limD(t<43:12>).limD_ret); // [7]\n"
+    },
+    {
+      "id": "T42",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "An unknown instruction stopped the core for good. Reserved instructions and disabled coprocessors now raise the console's exceptions; unknown GTE functions do nothing.",
+      "old": "dbg_reg := funct; halt(0x02);\n",
+      "new": "\t\t\t\t\texception(0x00000028); // T42: reserved instruction, as on the console\n\t\t\t\t\tset_rt(0);\n"
+    },
+    {
+      "id": "T42.2",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "See T42.",
+      "old": "dbg_reg := 0b000||rs; halt(0x05);\n",
+      "new": "\t\t\t\t\t\t\tset_rt(0); // T42: no operation\n"
+    },
+    {
+      "id": "T42.3",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "See T42.",
+      "old": "dbg_reg := funct; halt(0x04);\n",
+      "new": "\t\t\t\t\t\t\t; // T42: no operation\n"
+    },
+    {
+      "id": "T42.4",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "See T42.",
+      "old": "dbg_reg := op;\n\t\t\t\thalt(0x01);\n",
+      "new": "\t\t\t\t// T42: coprocessors 0, 1 and 3 (also LWC, SWC) are unusable; the rest is reserved\n\t\t\t\tany{\n\t\t\t\t\t(op<5:2>==0b0100) | (op<5:2>==0b1100) | (op<5:2>==0b1110) : par{\n\t\t\t\t\t\texception(0b00 || op<1:0> || 0x000002C);\n\t\t\t\t\t}\n\t\t\t\t\telse : exception(0x00000028);\n\t\t\t\t}\n\t\t\t\tset_rt(0);\n"
     }
   ],
   "options": [
