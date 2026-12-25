@@ -2232,6 +2232,56 @@
       "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. Hold (see O-CD2).",
       "old": "\tstage cpu_write {\n\t\tpar{\n",
       "new": "\tstage cpu_write {\n\t\tif(gpu_hold); // cpu-during-draw\n\t\telse par{\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "GTE on one shared datapath, bit-exact against 1100 results recorded on a console; upstream has a copy of the arithmetic per command (5,100 ALMs, 47 DSP blocks)",
+      "old": "%i \"GeometryTransformationEngine.h\"\n",
+      "new": "// T43: one shared datapath (Pocket/gte/gte_shared.sv)\ndeclare gte_shared\n{\n\tinput rt_data<32>, rd<5>, op<32>;\n\tinstrin MFC2, CFC2, MTC2, CTC2, CMD;\n\tinstr_arg MFC2(rd);\n\tinstr_arg CFC2(rd);\n\tinstr_arg MTC2(rt_data, rd);\n\tinstr_arg CTC2(rt_data, rd);\n\toutput dout<32>;\n\toutput running;\n}\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.2",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "\tGeometryTransformationEngine gte;\n",
+      "new": "\tgte_shared gte;\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.3",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "dbg = dbg_reg | gte.dbg;\n",
+      "new": "dbg = dbg_reg;\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.4",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "\thalt_code = halt_code_reg | gte.halt_code;\n",
+      "new": "\thalt_code = halt_code_reg;\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.5",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "\t\t\t\t\tany{\n\t\t\t\t\t\tfunct==0x01 : gte.RTPS();\n\t\t\t\t\t\tfunct==0x06 : gte.NCLIP();\n\t\t\t\t\t\tfunct==0x0C : gte.OP();\n\t\t\t\t\t\tfunct==0x10 : gte.DPCS();\n\t\t\t\t\t\tfunct==0x11 : gte.INTPL();\n\t\t\t\t\t\tfunct==0x12 : gte.MVMVA();\n\t\t\t\t\t\tfunct==0x13 : gte.NCDS();\n\t\t\t\t\t\tfunct==0x16 : gte.NCDT();\n\t\t\t\t\t\tfunct==0x1B : gte.NCCS();\n\t\t\t\t\t\tfunct==0x1C : gte.CC();\n\t\t\t\t\t\tfunct==0x1E : gte.NCS();\n\t\t\t\t\t\tfunct==0x20 : gte.NCT();\n\t\t\t\t\t\tfunct==0x28 : gte.SQR();\n\t\t\t\t\t\tfunct==0x2A : gte.DPCT();\n\t\t\t\t\t\tfunct==0x2D : gte.AVSZ3();\n\t\t\t\t\t\tfunct==0x2E : gte.AVSZ4();\n\t\t\t\t\t\tfunct==0x30 : gte.RTPT();\n\t\t\t\t\t\tfunct==0x3D : gte.GPF();\n\t\t\t\t\t\tfunct==0x3E : gte.GPL();\n\t\t\t\t\t\tfunct==0x3F : gte.NCCT();\n\t\t\t\t\t\tfunct==0x14 : gte.CDP(); // T40\n\t\t\t\t\t\tfunct==0x29 : gte.DCPL();\n\t\t\t\t\t\telse : par{\n\t\t\t\t\t\t\t; // T42: no operation\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\tgte.CMD(); // T43: decodes op itself, unknown functions do nothing\n"
     }
   ],
   "generated_files": [

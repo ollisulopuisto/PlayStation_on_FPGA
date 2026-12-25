@@ -15,6 +15,14 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 - DMA starts by the start bits, not only for a few exact control values.
 - The video decoder reports itself empty after a reset, as the console does.
   It still decodes nothing.
+- New build option gte-shared: a 3D unit with one shared set of multipliers
+  that gives the console's result in all 1,100 recorded cases (496 before).
+  Its size on the chip is an estimate until a build has run: 700-1,200 ALMs
+  and about 4 multiplier blocks instead of 5,078 and 47. The usual commands of
+  a triangle take the same time as before, coloured light up to 13 clocks more;
+  all are within one clock of the console's time or faster.
+- New bench gte: the CPU and the 3D unit together from the instruction cache,
+  with timer interrupts.
 - Not tried on a Pocket yet.
 
 ## [v26.12.25.1] - 2026-12-25

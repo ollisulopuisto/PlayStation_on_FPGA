@@ -32,6 +32,7 @@ BENCHES = {
     'xa': ('sound.s', {'XA': 1}, 7000000, True, {'word1': '00151719', 'xa': 'exact', 'capture': 'exact'}),
     'cdda': ('disc.s', {'LEADOUT_S': 2}, 9000000, True, {'cdda': 'exact'}),
     'stream': ('disc.s', {'STREAM': 6}, 6000000, True, {}),
+    'gte': ('gte.s', {}, 7000000, False, {}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
 
@@ -184,6 +185,9 @@ def run(name: str, sim: Path, out: Path) -> bool:
     bad += ['%s=%s' % (k, end[k]) for k in ('sdram_mismatch', 'dropped', 'sdram_model_errors') if end[k] != '0']
     bad += ['stale data-cache words'] if re.search(r'DCHK .*mism=[1-9]', log) else []
     work_done = ', %d rounds of work' % int(got['word1'], 16) if name == 'stream' else ''
+    if name == 'gte':
+        work_done = ', %d for 32 packed rounds, %d interrupts, results %s' % (
+            int(got['word1'], 16), int(got['word2'], 16), got['word3'])
     print('%s %s: %s clocks%s%s' % ('FAIL' if bad else 'PASS', name, got['cycles'], work_done, ''.join('; ' + b for b in bad)))
     return not bad
 
