@@ -2,6 +2,13 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## Not released yet (branch perf/compat)
+
+- Timers interrupt when they pass their target, also when they count on instead
+  of starting again there. Before, the interrupt came only at the overflow:
+  too late, or 65,536 counts later than asked for.
+- Not tried on a Pocket yet.
+
 ## [v26.12.25.1] - 2026-12-25
 
 - Two commands of the 3D unit that games use for coloured light and fog, CDP

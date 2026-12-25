@@ -170,6 +170,36 @@
 	trap  0xFC000000, 0x28
 	trap  0x44000000, 0x2C
 	trap  0x4C000000, 0x2C
+	step 12                   # timer 2 counts on past its target and interrupts there
+	li    $9, 0xF000
+	sw    $9, 0x1128($16)
+	li    $9, 0x0050          # no reset at the target, interrupt at the target, every time
+	sw    $9, 0x1124($16)
+	li    $9, 300
+	sw    $9, 0x1128($16)
+	sw    $0, 0x1070($16)
+13:	lw    $10, 0x1070($16)
+	nop
+	andi  $10, $10, 0x40
+	beqz  $10, 13b
+	nop
+	lw    $10, 0x1120($16)
+	nop
+	sltiu $10, $10, 300
+14:	bnez  $10, 14b
+	nop
+	li    $9, 0xFF00          # nothing at the overflow: that was not asked for
+	sw    $9, 0x1120($16)
+	sw    $0, 0x1070($16)
+22:	lw    $10, 0x1120($16)
+	nop
+	sltiu $10, $10, 200
+	beqz  $10, 22b
+	lw    $10, 0x1070($16)
+	nop
+	andi  $10, $10, 0x40
+23:	bnez  $10, 23b
+	nop
 	lui   $8, 0x600D
 	ori   $8, $8, 0x600D
 	sw    $8, 0x1FFC($17)

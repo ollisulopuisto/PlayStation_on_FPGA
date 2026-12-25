@@ -450,7 +450,7 @@
       "class": "B",
       "why": "See T19.",
       "old": "\t\t\t\tif(mode<4>){ // RcIrqOnTarget\n",
-      "new": "\t\t\t\tif(mode<4> | (mode<5> & ^mode<3>)){ // RcIrqOnTarget; T19: or on overflow\n"
+      "new": "\t\t\t\tif((mode<4> & mode<3>) | (mode<5> & ^mode<3>)){ // T19, T45: at the reset at the target, or on overflow\n"
     },
     {
       "id": "T20",
@@ -1468,6 +1468,24 @@
       "why": "See T42.",
       "old": "dbg_reg := op;\n\t\t\t\thalt(0x01);\n",
       "new": "\t\t\t\t// T42: coprocessors 0, 1 and 3 (also LWC, SWC) are unusable; the rest is reserved\n\t\t\t\tany{\n\t\t\t\t\t(op<5:2>==0b0100) | (op<5:2>==0b1100) | (op<5:2>==0b1110) : par{\n\t\t\t\t\t\texception(0b00 || op<1:0> || 0x000002C);\n\t\t\t\t\t}\n\t\t\t\t\telse : exception(0x00000028);\n\t\t\t\t}\n\t\t\t\tset_rt(0);\n"
+    },
+    {
+      "id": "T45",
+      "file": "Timer.sflp",
+      "upstream_sha256": "35be9cefb4090a2ce0eeb9219bb12c80a3ecc834f6f47d705cbe8bacab79061d",
+      "class": "B",
+      "why": "A timer that does not reset at its target never interrupted there.",
+      "old": "\t\t\tmode := io_Din;\n",
+      "new": "\t\t\tmode := 0b000001 || io_Din<9:0>; // T45: bit 10 reads 1, the flags 11 and 12 start at 0\n"
+    },
+    {
+      "id": "T45.2",
+      "file": "Timer.sflp",
+      "upstream_sha256": "35be9cefb4090a2ce0eeb9219bb12c80a3ecc834f6f47d705cbe8bacab79061d",
+      "class": "B",
+      "why": "See T45.",
+      "old": "\tinstruct run33 if(^io_set){\n",
+      "new": "\t// T45: without a reset at the target it is passed: flag and interrupt there too\n\treg_wr passed;\n\n\tinstruct run33 if(^io_set){\n\n\t\tpassed := count==target;\n\n\t\tif((index!=3) & ^mode<3> & (count==target) & ^passed){\n\t\t\tmode |= 0x0800;\n\t\t\tif(mode<4> & (mode<6> | ^irq_state)){\n\t\t\t\tirq_out();\n\t\t\t\tirq_state := 0b1;\n\t\t\t}\n\t\t}\n"
     }
   ],
   "options": [
