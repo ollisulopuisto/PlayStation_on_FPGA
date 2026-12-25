@@ -26,6 +26,8 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 - Pausing the disc no longer raises a sound interrupt that nobody asked for.
 - Builds with hold or pulse-width violations are no longer packaged. Pull
   requests run lint and all regressions; build actions are pinned.
+- All 8 seeds fit (18,205-18,271 of 18,480 ALMs) and meet timing; the packaged
+  one has +1.59 ns setup and +0.06 ns hold.
 - Not tried on a Pocket yet.
 
 ## [v26.12.24.4] - 2026-12-24
