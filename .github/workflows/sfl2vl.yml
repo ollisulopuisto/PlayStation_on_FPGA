@@ -1,9 +1,6 @@
 name: sfl2vl probe
 on:
   workflow_dispatch:
-  push:
-    branches: [pocket-work]
-    paths: ['tools/sflc/**', '.github/workflows/sfl2vl.yml']
 permissions:
   contents: read
 jobs:

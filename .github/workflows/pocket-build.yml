@@ -124,10 +124,8 @@ jobs:
         run: DOWNLOAD_ONLY=1 .github/scripts/install_quartus.sh
       - name: Install Quartus Lite 25.1std
         run: .github/scripts/install_quartus.sh
-      - name: Fetch pinned APF template and diagnostic reference
-        run: |
-          bash tools/apf/fetch_apf.sh
-          python3 tools/apf/fetch_diagnostic_reference.py --download
+      - name: Fetch the pinned APF template
+        run: python3 tools/apf/fetch_diagnostic_reference.py --download
       - name: Stage the project (seed ${{ matrix.seed }})
         env:
           FLAGS: ${{ needs.validate.outputs.flags }}
