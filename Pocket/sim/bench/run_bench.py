@@ -33,6 +33,7 @@ BENCHES = {
     'cdda': ('disc.s', {'LEADOUT_S': 2}, 9000000, True, {'cdda': 'exact'}),
     'stream': ('disc.s', {'STREAM': 6}, 6000000, True, {}),
     'gte': ('gte.s', {}, 7000000, False, {}),
+    'video': ('video.s', {}, 9000000, False, {'rates': 'right'}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
 
@@ -178,6 +179,10 @@ def run(name: str, sim: Path, out: Path) -> bool:
         got['capture'] = check_capture([int(w, 16) for w in (work / 'ram.hex').read_text().split()], ours)
     if name == 'cdda':
         got['cdda'] = check_cdda((work / 'audio_in.raw').read_bytes(), sounds)
+    if name == 'video':  # 262.5 and 314 lines on the console
+        lines = [int(got['word%d' % i], 16) for i in (1, 2, 3)]
+        right = all(low <= n <= low + 6 for n, low in zip(lines, (260, 312, 260)))
+        got['rates'] = 'right' if right else '%d_%d_%d_lines' % tuple(lines)
     bad = ['%s=%s, expected %s' % (k, got.get(k), v) for k, v in want.items() if got.get(k) != v]
     if got['scan'] != got['game']:
         bad.append('%s of %s vertical blanks reached the game' % (got['game'], got['scan']))

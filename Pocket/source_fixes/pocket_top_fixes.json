@@ -1666,6 +1666,51 @@
       "why": "See T45.",
       "old": "\tinstruct run33 if(^io_set){\n",
       "new": "\t// T45: without a reset at the target it is passed: flag and interrupt there too\n\treg_wr passed;\n\n\tinstruct run33 if(^io_set){\n\n\t\tpassed := count==target;\n\n\t\tif((index!=3) & ^mode<3> & (count==target) & ^passed){\n\t\t\tmode |= 0x0800;\n\t\t\tif(mode<4> & (mode<6> | ^irq_state)){\n\t\t\t\tirq_out();\n\t\t\t\tirq_state := 0b1;\n\t\t\t}\n\t\t}\n"
+    },
+    {
+      "id": "T46",
+      "file": "VGA_ctrl.sflp",
+      "upstream_sha256": "5a03104ac855953d74c235c4be5034137a1c4106cdfb93a1725282756c3e401b",
+      "class": "B",
+      "why": "European games ask for 50 Hz and got 60: they ran 20 % too fast. 631 lines of 1274 clocks at 40 MHz are 49.76 Hz, as on the console.",
+      "old": "\tif(v_tim==(524-1)) v_tim := 0;\n",
+      "new": "\t// T46: the longer end applies also when the mode changes behind line 523\n\t\tif((v_tim==(631-1)) | ((v_tim==(524-1)) & ^pal)) v_tim := 0;\n"
+    },
+    {
+      "id": "T46.2",
+      "file": "VGA_ctrl.sflp",
+      "upstream_sha256": "5a03104ac855953d74c235c4be5034137a1c4106cdfb93a1725282756c3e401b",
+      "class": "B",
+      "why": "See T46.",
+      "old": "\toutput h_sync, v_sync;\n",
+      "new": "\toutput h_sync, v_sync;\n\tinput pal; // T46: 50 Hz\n"
+    },
+    {
+      "id": "T46",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T46 in VGA_ctrl.sflp.",
+      "old": "\treg_wr status_video_mode; // bit 20\n",
+      "new": "\treg_wr status_video_mode; // bit 20\n\toutput pal; // T46\n\tpal = status_video_mode;\n"
+    },
+    {
+      "id": "T46",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T46 in VGA_ctrl.sflp.",
+      "old": "\toutput gpu_drawing, sio_waiting, mdec_waiting;\n",
+      "new": "\toutput gpu_drawing, sio_waiting, mdec_waiting;\n\toutput pal; // T46\n\tpal = gpu.pal;\n"
+    },
+    {
+      "id": "T46",
+      "file": "Pocket/core.sflp",
+      "upstream_sha256": "9e1a4fe6aeee1aa7277464934a240fe9944e00221d257ea52a002d10ff0cc5f4",
+      "class": "B",
+      "why": "See T46 in VGA_ctrl.sflp.",
+      "old": "vga_en_reg := vga.en;",
+      "new": "vga.pal = psx.pal; vga_en_reg := vga.en;"
     }
   ],
   "options": [
