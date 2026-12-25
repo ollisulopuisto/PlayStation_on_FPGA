@@ -9,6 +9,7 @@ declare DigitalSignalProcessor
 	instr_arg io_set(io_A, io_Din);
 	instrin io_get;
 	instr_arg io_get(io_A);
+	input rd_A<8>;
 	input CtrlRvb, CtrlIRQ;
 	instrin run33;
 	instrout read_req, write_req;

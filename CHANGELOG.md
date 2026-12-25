@@ -2,8 +2,10 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
-## Not released yet (branch perf/compat)
+## [v26.12.25.2] - 2026-12-25
 
+- European games run at 50 Hz. The picture always had 60 Hz, so they ran 20 %
+  too fast. The lowest 16 of their 256 lines are still not shown.
 - Timers interrupt when they pass their target, also when they count on instead
   of starting again there. Before, the interrupt came only at the overflow:
   too late, or 65,536 counts later than asked for.
@@ -23,6 +25,10 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   all are within one clock of the console's time or faster.
 - New bench gte: the CPU and the 3D unit together from the instruction cache,
   with timer interrupts.
+- Not tried on a Pocket yet.
+- About 1,600 logic blocks are free again: sound chip memories and I/O
+  registers in block RAM, one drawing unit for polygons and rectangles. Same
+  picture, sound and speed in simulation.
 - Not tried on a Pocket yet.
 
 ## [v26.12.25.1] - 2026-12-25

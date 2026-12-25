@@ -15,15 +15,19 @@ links SoundProcessingUnit to it unchanged (`prepare_core_sources.py --shared-spu
 - One voice datapath visits the 24 voices round-robin (about 47 clocks per voice
   per 44.1 kHz sample are available at 50 MHz). Two shared signed 18x18 multipliers
   and one set of ADSR rate ROMs (the upstream `RateTable*_rom.v`).
-- Per-voice state in small RAMs (MLAB), every RAM with exactly one asynchronous
-  read port: CPU registers (three copies: CPU readback, engine, fetch start/loop),
-  voice state, fetch state, a two-word BRR prefetch ring, envelope readback.
+- Per-voice state in small RAMs, every RAM with exactly one read port. Those whose
+  read address comes straight from flip-flops are M10K read at the falling clock
+  edge, which acts like an asynchronous read half a clock later: the CPU's register
+  copy (address `rd_A` from the CPU's address register), fetch start/loop, fetch
+  state, the two-word BRR prefetch ring and the envelope readback. The engine's
+  register copy and the voice state stay in MLABs.
 - BRR fetch keeps the original rotating `doing` slot (voices 0..23, reverb 24) and
   hold-until-ack protocol. The two-word prefetch per voice decouples memory latency
   from the engine; each buffered word carries its block's filter/shift and the
   end-without-keep "silent" tag, applied when the word becomes current.
-- Key on/off are stamped with the 176.4 kHz tick count and applied at the same
-  tick boundary as in the original. Envelope effects from older ticks never
+- Key on/off are stamped with the low 4 bits of the 176.4 kHz tick count and applied
+  at the same tick boundary as in the original; the engine is at most a few ticks
+  behind (the bench measures it, and fails at 16). Envelope effects from older ticks never
   override a later key-on.
 - The unchanged sflc-generated `reverb` module is instantiated inside, as in the
   original DSP.
@@ -58,6 +62,9 @@ iverilog -g2012 -s tb_spu_shared -P tb_spu_shared.TICKS=1600 -o $SC/spu.vvp \
   RateTable*_rom.v mul_*.v
 vvp -n $SC/spu.vvp            # add -P tb_spu_shared.INTPL=1 for interpolation statistics
 ```
+
+`verilator --binary --timing -Wno-fatal --top-module tb_spu_shared -GTICKS=1600` with the same files runs
+in seconds. CLKHZ=40000000, FAST=1 (every voice at the highest pitch) and CAPWAIT=8 give the engine's worst case.
 
 | Run | Result |
 |---|---|

@@ -1668,6 +1668,780 @@
       "new": "\t// T45: without a reset at the target it is passed: flag and interrupt there too\n\treg_wr passed;\n\n\tinstruct run33 if(^io_set){\n\n\t\tpassed := count==target;\n\n\t\tif((index!=3) & ^mode<3> & (count==target) & ^passed){\n\t\t\tmode |= 0x0800;\n\t\t\tif(mode<4> & (mode<6> | ^irq_state)){\n\t\t\t\tirq_out();\n\t\t\t\tirq_state := 0b1;\n\t\t\t}\n\t\t}\n"
     },
     {
+      "id": "T50",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "Room on the chip. The registers of the sound chip that the CPU reads back sit in a block RAM read on the falling clock edge; its address must come straight from a register, so the CPU's address register goes there on its own wire.",
+      "old": "\tinput io_A<16>, io_Din<16>;\n\tinstrin io_get(io_A);\n",
+      "new": "\tinput io_A<16>, io_Din<16>;\n\tinput rd_A<8>; // T50\n\tinstrin io_get(io_A);\n"
+    },
+    {
+      "id": "T50.2",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T50.",
+      "old": "\n\tdsp.CtrlRvb = spuCtrl<7>;\n",
+      "new": "\n\tdsp.rd_A = rd_A; // T50\n\tdsp.CtrlRvb = spuCtrl<7>;\n"
+    },
+    {
+      "id": "T50b",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T50.",
+      "old": "\n\tspu_mem_A = spu.mem_A;\n",
+      "new": "\n\tspu.rd_A = cpu_A<8:1>; // T50\n\tspu_mem_A = spu.mem_A;\n"
+    },
+    {
+      "id": "T51",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Room on the chip. The I/O registers that only the CPU writes (DMA address, block and control registers, interrupt mask, DMA priority and so on) are read back from one block RAM (Pocket/rtl/io_shadow.sv) instead of a 20-way 32-bit multiplexer, and registers and bits that nothing else uses are gone. The start bits of the DMA channels, which the DMA clears, stay registers.",
+      "old": "%i \"xa_audio.h\"\n%i \"PAD_controller.h\"\n",
+      "new": "%i \"xa_audio.h\"\n%i \"io_shadow.h\"\n%i \"PAD_controller.h\"\n"
+    },
+    {
+      "id": "T51.2",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\treg cpu_A<32>, cpu_Dout<32>, cpu_Word<3>;\n",
+      "new": "\treg cpu_A<32>, cpu_Word<3>;\n\treg_wr cpu_Dout<32>; // T51: 0 after a reset\n"
+    },
+    {
+      "id": "T51.3",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\treg_wr spuDmaWait<32>, CommonDelay<20>;\n\treg_wr ramSize<16>;\n\n\treg_wr IREG<16>, IMASK<16>, DmaDPCR<32>, DmaDICR<32>;\n\treg_wr DmaMADR_0<32>, DmaBCR_0<32>, DmaCHCR_0<32>;\n\treg_wr DmaMADR_1<32>, DmaBCR_1<32>, DmaCHCR_1<32>;\n\treg_wr DmaMADR_2<32>, DmaBCR_2<32>, DmaCHCR_2<32>;\n\treg_wr DmaMADR_3<32>, DmaBCR_3<32>, DmaCHCR_3<32>;\n\treg_wr DmaMADR_4<32>, DmaBCR_4<32>, DmaCHCR_4<32>;\n\treg_wr DmaMADR_6<32>, DmaBCR_6<32>, DmaCHCR_6<32>;\n",
+      "new": "\tio_shadow iosh; // T51: readback of the registers that only the CPU writes\n\treg_wr chcr_0, chcr_1, chcr_2, chcr_3, chcr_4, chcr_6; // the DMA channels' start bits\n\treg_wr chcr_3a, chcr_3b, chcr_4_in;\n\n\treg_wr IREG<16>, IMASK<16>, DmaDPCR<32>, DmaDICR<32>;\n\treg_wr DmaMADR_0<32>, DmaBCR_0<32>;\n\treg_wr DmaMADR_1<32>, DmaBCR_1<32>;\n\treg_wr DmaMADR_2<32>, DmaBCR_2<32>;\n\treg_wr DmaMADR_3<32>, DmaBCR_3<32>;\n\treg_wr DmaMADR_4<32>, DmaBCR_4<32>;\n\treg_wr DmaMADR_6<32>, DmaBCR_6<32>;\n"
+    },
+    {
+      "id": "T51.4",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\n\tpar(i=0; i<4; i++){\n",
+      "new": "\n\t// T51: what the CPU reads back at 0x1F801000-0x1F8010FF\n\tsel iosh_on, iosh_kept, iosh_Din<32>;\n\tiosh.A = cpu_A<7:2>;\n\tiosh_kept = (cpu_A<7:2>==0b000101) | (cpu_A<7:2>==0b001000) | (cpu_A<7:2>==0b011000) | (cpu_A<7:2>==0b011101) |\n\t\t(cpu_A<7> & (cpu_A<6:4>!=0b101) & (cpu_A<6:4>!=0b111) & (cpu_A<3:2>!=0b11)) | (cpu_A<7:2>==0b111100);\n\tany{\n\t\t(cpu_A<7:2>==0b011000) | (cpu_A<7:2>==0b011101) : iosh_Din = 0x0000 || cpu_Dout<15:0>;\n\t\tcpu_A<7:2>==0b001000 : iosh_Din = 0x000 || cpu_Dout<19:0>;\n\t\tcpu_A<7> & (cpu_A<3:2>==0b10) : iosh_Din = cpu_Dout<31:25> || 0b0 || cpu_Dout<23:0>; // chcr_n\n\t\telse : iosh_Din = cpu_Dout;\n\t}\n\tiosh.Din = iosh_Din;\n\tif(cpu_write.do & ^gpu_hold & map_io & (cpu_A<15:8>==0x10) & (cpu_A<1:0>==0b00) & iosh_kept) iosh.wr();\n\tany{\n\t\tcpu_A<7:2>==0b100010 : iosh_on = chcr_0;\n\t\tcpu_A<7:2>==0b100110 : iosh_on = chcr_1;\n\t\tcpu_A<7:2>==0b101010 : iosh_on = chcr_2;\n\t\tcpu_A<7:2>==0b101110 : iosh_on = chcr_3;\n\t\tcpu_A<7:2>==0b110010 : iosh_on = chcr_4;\n\t\tcpu_A<7:2>==0b111010 : iosh_on = chcr_6;\n\t\telse : iosh_on = 0b0;\n\t}\n\n\tpar(i=0; i<4; i++){\n"
+    },
+    {
+      "id": "T51.5",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_2 &= ^0x01000000;\n",
+      "new": "\t\tchcr_2 := 0b0;\n"
+    },
+    {
+      "id": "T51.6",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\tdma_CDR.DmaCHCR_3 = DmaCHCR_3;\n",
+      "new": "\tany{\n\t\tchcr_3 & chcr_3a : dma_CDR.DmaCHCR_3 = 0x11000000;\n\t\tchcr_3 & chcr_3b : dma_CDR.DmaCHCR_3 = 0x11400100;\n\t\telse : dma_CDR.DmaCHCR_3 = 0;\n\t}\n"
+    },
+    {
+      "id": "T51.7",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tif(DmaCHCR_3<24>){\n\t\t\tDmaCHCR_3 &= ^0x01000000;\n",
+      "new": "\t\tif(chcr_3){\n\t\t\tchcr_3 := 0b0;\n"
+    },
+    {
+      "id": "T51.8",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\tdma_SPU.to_ram = ^DmaCHCR_4<0>; // T29\n",
+      "new": "\tdma_SPU.to_ram = ^chcr_4_in; // T29\n"
+    },
+    {
+      "id": "T51.9",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_4 &= ^0x01000000;\n",
+      "new": "\t\tchcr_4 := 0b0;\n"
+    },
+    {
+      "id": "T51.10",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_6 &= ^0x01000000;\n",
+      "new": "\t\tchcr_6 := 0b0;\n"
+    },
+    {
+      "id": "T51.11",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\tinstruct mdec.mdec0_interrupt par{\n\t\tDmaCHCR_0 &= ^0x01000000;\n",
+      "new": "\tinstruct mdec.mdec0_interrupt par{\n\t\tchcr_0 := 0b0;\n"
+    },
+    {
+      "id": "T51.14",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_0 &= ^0x01000000;\n\t\tDmaCHCR_1 &= ^0x01000000;\n",
+      "new": "\t\tchcr_0 := 0b0;\n\t\tchcr_1 := 0b0;\n"
+    },
+    {
+      "id": "T51.15",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tcpu_A<15:0>==0x1014 : io_reg := spuDmaWait;\n\t\t\t\t\t\tcpu_A<15:0>==0x1020 : io_reg := 0x000 || CommonDelay;\n",
+      "new": "\t\t\t\t\t\t(cpu_A<15:8>==0x10) & (cpu_A<1:0>==0b00) : // T51 (0 where nothing is kept)\n\t\t\t\t\t\t\tio_reg := iosh.Dout | (0b0000000 || iosh_on || 24#0b0);\n"
+    },
+    {
+      "id": "T51.16",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tcpu_A<15:0>==0x1060 : io_reg := 0x0000 || ramSize;\n\t\t\t\t\t\tcpu_A<15:0>==0x1070 : io_reg := 0x0000 || IREG;\n\t\t\t\t\t\tcpu_A<15:0>==0x1074 : io_reg := 0x0000 || IMASK;\n\t\t\t\t\t\tcpu_A<15:0>==0x1080 : io_reg := DmaMADR_0; // DMAC`l0(MDECin)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x1084 : io_reg := DmaBCR_0;  // DMAC`l0(MDECin)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x1088 : io_reg := DmaCHCR_0; // DMAC`l0(MDECin)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x1090 : io_reg := DmaMADR_1; // DMAC`l1(MDECout)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x1094 : io_reg := DmaBCR_1;  // DMAC`l1(MDECout)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x1098 : io_reg := DmaCHCR_1; // DMAC`l1(MDECout)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10A0 : io_reg := DmaMADR_2; // DMAC`l2(GPU)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10A4 : io_reg := DmaBCR_2;  // DMAC`l2(GPU)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10A8 : io_reg := DmaCHCR_2; // DMAC`l2(GPU)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10B0 : io_reg := DmaMADR_3; // DMAC`l3(CD)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10B4 : io_reg := DmaBCR_3;  // DMAC`l3(CD)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10B8 : io_reg := DmaCHCR_3; // DMAC`l3(CD)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10C0 : io_reg := DmaMADR_4; // DMAC`l4(SPU)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10C4 : io_reg := DmaBCR_4;  // DMAC`l4(SPU)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10C8 : io_reg := DmaCHCR_4; // DMAC`l4(SPU)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10E0 : io_reg := DmaMADR_6; // DMAC`l6(OTC)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10E4 : io_reg := DmaBCR_6;  // DMAC`l6(OTC)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10E8 : io_reg := DmaCHCR_6; // DMAC`l6(OTC)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10F0 : io_reg := DmaDPCR;\n",
+      "new": "\t\t\t\t\t\tcpu_A<15:0>==0x1070 : io_reg := 0x0000 || IREG;\n"
+    },
+    {
+      "id": "T51.17",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\tcpu_A<15:0>==0x1014 : spuDmaWait := cpu_Dout;\n\t\t\t\t\tcpu_A<15:0>==0x1018 : ;\n\t\t\t\t\tcpu_A<15:0>==0x101C : ;\n\t\t\t\t\tcpu_A<15:0>==0x1020 : CommonDelay := cpu_Dout<19:0>;\n",
+      "new": "\t\t\t\t\tcpu_A<15:0>==0x1014 : ; // T51\n\t\t\t\t\tcpu_A<15:0>==0x1018 : ;\n\t\t\t\t\tcpu_A<15:0>==0x101C : ;\n\t\t\t\t\tcpu_A<15:0>==0x1020 : ; // T51\n"
+    },
+    {
+      "id": "T51.18",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\tcpu_A<15:0>==0x1060 : ramSize := cpu_Dout<15:0>;\n",
+      "new": "\t\t\t\t\tcpu_A<15:0>==0x1060 : ; // T51\n"
+    },
+    {
+      "id": "T51.19",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_0 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_0 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T51.20",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_1 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_1 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T51.21",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_2 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_2 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T51.22",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_3 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_3 := cpu_Dout<24>; chcr_3a := cpu_Dout==0x11000000; chcr_3b := cpu_Dout==0x11400100;\n"
+    },
+    {
+      "id": "T51.23",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_4 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_4 := cpu_Dout<24>; chcr_4_in := cpu_Dout<0>;\n"
+    },
+    {
+      "id": "T51.24",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_6 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_6 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T52",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "Area: a textured polygon shows the texel alone, so its u and v use the interpolators of red and green, and the two short edges, never used on the same line, share one set of registers. A polygon more than 1023 lines tall, which the console does not draw, is garbage in another way than before, and a textured polygon with bit 9 (dither) of its texture page set now shows its texture instead of the colours.",
+      "old": "// texture 8.9(¼)\n#define TMULS 9\n",
+      "new": "// T52: a textured polygon takes no colour, so u and v use the interpolators of r and g\n// texture 8.9(¼)\n"
+    },
+    {
+      "id": "T52.2",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\treg x1<11>, y1<11>, r1<8>, g1<8>, b1<8>, u1<8>, v1<8>;\n\treg x2<11>, y2<11>, r2<8>, g2<8>, b2<8>, u2<8>, v2<8>;\n\treg x3<11>, y3<11>, r3<8>, g3<8>, b3<8>, u3<8>, v3<8>;\n",
+      "new": "\treg x1<11>, y1<11>, r1<8>, g1<8>, b1<8>;\n\treg x2<11>, y2<11>, r2<8>, g2<8>, b2<8>;\n\treg x3<11>, y3<11>, r3<8>, g3<8>, b3<8>;\n"
+    },
+    {
+      "id": "T52.3",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\tmul_s18s16 multu, multv;\n\n\treg sy<11>, ey<11>;\n\treg sx<11>, ex<11>;\n\treg dr<8+CMULS>, dg<8+CMULS>, db<8+CMULS>;\n\treg vr<8+CMULS>, vg<8+CMULS>, vb<8+CMULS>;\n\treg du<8+TMULS>, dv<8+TMULS>;\n\treg vu<8+TMULS>, vv<8+TMULS>;\n",
+      "new": "\n\treg ey<11>;\n\treg sx<11>, ex<11>;\n\treg dr<8+CMULS>, dg<8+CMULS>, db<8+CMULS>;\n\treg vr<8+CMULS>, vg<8+CMULS>, vb<8+CMULS>;\n"
+    },
+    {
+      "id": "T52.4",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\tsel s1_y1<11>, s1_x1<11>, s1_c1<24>, s1_u1<8>, s1_v1<8>;\n\t\tsel s1_y2<11>, s1_x2<11>, s1_c2<24>, s1_u2<8>, s1_v2<8>;\n\t\tif(cmp12.gt(py1, py2).result){ // y1 > y2\n\t\t\ts1_y1 = py2; s1_y2 = py1;\n\t\t\ts1_x1 = px2; s1_x2 = px1;\n\t\t\ts1_c1 = pc2; s1_c2 = pc1;\n\t\t\ts1_u1 = pu2; s1_u2 = pu1;\n\t\t\ts1_v1 = pv2; s1_v2 = pv1;\n",
+      "new": "\t\tsel c1<24>, c2<24>, c3<24>; // T52\n\t\tif(f_texture){\n\t\t\tc1 = 8#0b0 || pv1 || pu1;\n\t\t\tc2 = 8#0b0 || pv2 || pu2;\n\t\t\tc3 = 8#0b0 || pv3 || pu3;\n\t\t}\n\t\telse{\n\t\t\tc1 = pc1;\n\t\t\tc2 = pc2;\n\t\t\tc3 = pc3;\n\t\t}\n\t\tsel s1_y1<11>, s1_x1<11>, s1_c1<24>;\n\t\tsel s1_y2<11>, s1_x2<11>, s1_c2<24>;\n\t\tif(cmp12.gt(py1, py2).result){ // y1 > y2\n\t\t\ts1_y1 = py2; s1_y2 = py1;\n\t\t\ts1_x1 = px2; s1_x2 = px1;\n\t\t\ts1_c1 = c2; s1_c2 = c1;\n"
+    },
+    {
+      "id": "T52.5",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\ts1_c1 = pc1; s1_c2 = pc2;\n\t\t\ts1_u1 = pu1; s1_u2 = pu2;\n\t\t\ts1_v1 = pv1; s1_v2 = pv2;\n\t\t}\n\n\t\tsel s2_y1<11>, s2_x1<11>, s2_c1<24>, s2_u1<8>, s2_v1<8>;\n\t\tsel s2_y3<11>, s2_x3<11>, s2_c3<24>, s2_u3<8>, s2_v3<8>;\n\t\tif(cmp13.gt(s1_y1, py3).result){ // y1 > y3\n\t\t\ts2_y1 = py3; s2_y3 = s1_y1;\n\t\t\ts2_x1 = px3; s2_x3 = s1_x1;\n\t\t\ts2_c1 = pc3; s2_c3 = s1_c1;\n\t\t\ts2_u1 = pu3; s2_u3 = s1_u1;\n\t\t\ts2_v1 = pv3; s2_v3 = s1_v1;\n",
+      "new": "\t\t\ts1_c1 = c1; s1_c2 = c2;\n\t\t}\n\n\t\tsel s2_y1<11>, s2_x1<11>, s2_c1<24>;\n\t\tsel s2_y3<11>, s2_x3<11>, s2_c3<24>;\n\t\tif(cmp13.gt(s1_y1, py3).result){ // y1 > y3\n\t\t\ts2_y1 = py3; s2_y3 = s1_y1;\n\t\t\ts2_x1 = px3; s2_x3 = s1_x1;\n\t\t\ts2_c1 = c3; s2_c3 = s1_c1;\n"
+    },
+    {
+      "id": "T52.6",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\ts2_c1 = s1_c1; s2_c3 = pc3;\n\t\t\ts2_u1 = s1_u1; s2_u3 = pu3;\n\t\t\ts2_v1 = s1_v1; s2_v3 = pv3;\n\t\t}\n\n\t\tsel sd_y1<11>, sd_x1<11>, sd_c1<24>, sd_u1<8>, sd_v1<8>;\n\t\tsel sd_y2<11>, sd_x2<11>, sd_c2<24>, sd_u2<8>, sd_v2<8>;\n\t\tsel sd_y3<11>, sd_x3<11>, sd_c3<24>, sd_u3<8>, sd_v3<8>;\n",
+      "new": "\t\t\ts2_c1 = s1_c1; s2_c3 = c3;\n\t\t}\n\n\t\tsel sd_y1<11>, sd_x1<11>, sd_c1<24>;\n\t\tsel sd_y2<11>, sd_x2<11>, sd_c2<24>;\n\t\tsel sd_y3<11>, sd_x3<11>, sd_c3<24>;\n"
+    },
+    {
+      "id": "T52.7",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tsd_u2 = s2_u3; sd_u3 = s1_u2;\n\t\t\tsd_v2 = s2_v3; sd_v3 = s1_v2;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.8",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tsd_u2 = s1_u2; sd_u3 = s2_u3;\n\t\t\tsd_v2 = s1_v2; sd_v3 = s2_v3;\n\t\t}\n\t\tsd_y1 = s2_y1; sd_x1 = s2_x1; sd_c1 = s2_c1; sd_u1 = s2_u1; sd_v1 = s2_v1;\n\n\t\tx1 := sd_x1; y1 := sd_y1; b1 := sd_c1<23:16>; g1 := sd_c1<15:8>; r1 := sd_c1<7:0>; u1 := sd_u1; v1 := sd_v1;\n\t\tx2 := sd_x2; y2 := sd_y2; b2 := sd_c2<23:16>; g2 := sd_c2<15:8>; r2 := sd_c2<7:0>; u2 := sd_u2; v2 := sd_v2;\n\t\tx3 := sd_x3; y3 := sd_y3; b3 := sd_c3<23:16>; g3 := sd_c3<15:8>; r3 := sd_c3<7:0>; u3 := sd_u3; v3 := sd_v3;\n\n\t\tsy := sd_y1;\n",
+      "new": "\t\t}\n\t\tsd_y1 = s2_y1; sd_x1 = s2_x1; sd_c1 = s2_c1;\n\n\t\tx1 := sd_x1; y1 := sd_y1; b1 := sd_c1<23:16>; g1 := sd_c1<15:8>; r1 := sd_c1<7:0>;\n\t\tx2 := sd_x2; y2 := sd_y2; b2 := sd_c2<23:16>; g2 := sd_c2<15:8>; r2 := sd_c2<7:0>;\n\t\tx3 := sd_x3; y3 := sd_y3; b3 := sd_c3<23:16>; g3 := sd_c3<15:8>; r3 := sd_c3<7:0>;\n\n\t\ty := sd_y1;\n"
+    },
+    {
+      "id": "T52.9",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\tu = vu<16:9>;\n\tv = vv<16:9>;\n\n\tif(f_dither){ // Dither tpage<9>==0b1\n",
+      "new": "\tu = vr<CMULS+7:CMULS>;\n\tv = vg<CMULS+7:CMULS>;\n\n\tif(f_dither & ^f_texture){ // Dither tpage<9>==0b1\n"
+    },
+    {
+      "id": "T52.10",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tvu += du << 1;\n\t\t\tvv += dv << 1;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.11",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tvu += du;\n\t\t\tvv += dv;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.12",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\t\t(sy<10> & ey<10>) // y < 0\n",
+      "new": "\t\t\t\t(y<10> & ey<10>) // y < 0\n"
+    },
+    {
+      "id": "T52.13",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\ty := sy;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.14",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\treg_wr x12<26>, x13<26>, x23<26>;\n\treg_wr dx12<26>, dx13<26>, dx23<26>;\n\treg_wr r12<8+CMULS>, g12<8+CMULS>, b12<8+CMULS>;\n\treg_wr r13<8+CMULS>, g13<8+CMULS>, b13<8+CMULS>;\n\treg_wr r23<8+CMULS>, g23<8+CMULS>, b23<8+CMULS>;\n\treg_wr dr12<8+CMULS>, dg12<8+CMULS>, db12<8+CMULS>;\n\treg_wr dr13<8+CMULS>, dg13<8+CMULS>, db13<8+CMULS>;\n\treg_wr dr23<8+CMULS>, dg23<8+CMULS>, db23<8+CMULS>;\n\treg_wr u12<8+TMULS>, v12<8+TMULS>;\n\treg_wr u13<8+TMULS>, v13<8+TMULS>;\n\treg_wr u23<8+TMULS>, v23<8+TMULS>;\n\treg_wr du12<8+TMULS>, dv12<8+TMULS>;\n\treg_wr du13<8+TMULS>, dv13<8+TMULS>;\n\treg_wr du23<8+TMULS>, dv23<8+TMULS>;\n",
+      "new": "\t// T52: the two short edges are never used on the same line, so they share the registers xs..bs\n\treg_wr xs<26>, x13<26>;\n\treg_wr dx12<26>, dx13<26>, dx23<26>;\n\treg_wr rs<8+CMULS>, gs<8+CMULS>, bs<8+CMULS>;\n\treg_wr r13<8+CMULS>, g13<8+CMULS>, b13<8+CMULS>;\n\treg_wr dr12<8+CMULS>, dg12<8+CMULS>, db12<8+CMULS>;\n\treg_wr dr13<8+CMULS>, dg13<8+CMULS>, db13<8+CMULS>;\n\treg_wr dr23<8+CMULS>, dg23<8+CMULS>, db23<8+CMULS>;\n\n\t// start of a short edge: the first one at y1, or the second one (after the last line of the first, y2)\n\tinstrself edge_start(es_x, es_r, es_g, es_b);\n\tsel es_x<11>, es_r<8>, es_g<8>, es_b<8>;\n\tinstruct edge_start par{\n\t\txs := es_x || 15#0b0;\n\t\trs := es_r || CMULS#0b0;\n\t\tgs := es_g || CMULS#0b0;\n\t\tbs := es_b || CMULS#0b0;\n\t}\n\tsel edge_last;\n\tedge_last = upper & (y==y2);\n"
+    },
+    {
+      "id": "T52.15",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\t// 0b0||<8>||<TMULS> * <16> = <33>\n\t\t\tdu12 := multu.con(((0b0||u2)-(0b0||u1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv12 := multv.con(((0b0||v2)-(0b0||v1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.16",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tdu13 := multu.con(((0b0||u3)-(0b0||u1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv13 := multv.con(((0b0||v3)-(0b0||v1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.17",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tdu23 := multu.con(((0b0||u3)-(0b0||u2))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv23 := multv.con(((0b0||v3)-(0b0||v2))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\n\t\t\tx12 := x1 || 15#0b0;\n\t\t\tx13 := x1 || 15#0b0;\n\t\t\tx23 := x2 || 15#0b0;\n\n\t\t\tr12 := r1 || CMULS#0b0;\n\t\t\tg12 := g1 || CMULS#0b0;\n\t\t\tb12 := b1 || CMULS#0b0;\n\t\t\tr13 := r1 || CMULS#0b0;\n\t\t\tg13 := g1 || CMULS#0b0;\n\t\t\tb13 := b1 || CMULS#0b0;\n\t\t\tr23 := r2 || CMULS#0b0;\n\t\t\tg23 := g2 || CMULS#0b0;\n\t\t\tb23 := b2 || CMULS#0b0;\n\n\t\t\tu12 := u1 || TMULS#0b0;\n\t\t\tv12 := v1 || TMULS#0b0;\n\t\t\tu13 := u1 || TMULS#0b0;\n\t\t\tv13 := v1 || TMULS#0b0;\n\t\t\tu23 := u2 || TMULS#0b0;\n\t\t\tv23 := v2 || TMULS#0b0;\n",
+      "new": "\n\t\t\tif(upper) edge_start(x1, r1, g1, b1);\n\t\t\telse edge_start(x2, r2, g2, b2); // y1==y2\n\t\t\tx13 := x1 || 15#0b0;\n\t\t\tr13 := r1 || CMULS#0b0;\n\t\t\tg13 := g1 || CMULS#0b0;\n\t\t\tb13 := b1 || CMULS#0b0;\n"
+    },
+    {
+      "id": "T52.18",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tif(eval){ // ¶ÉÊ\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\ts = x12<25:15>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\ts = x23<25:15>;\n\t\t\t\t}\n\t\t\t\te = x13<25:15>;\n\t\t\t}\n\t\t\telse{ // EÉÊ\n\t\t\t\ts = x13<25:15>;\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\te = x12<25:15>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\te = x23<25:15>;\n\t\t\t\t}\n",
+      "new": "\t\t\tif(eval){ // convex to the left\n\t\t\t\ts = xs<25:15>;\n\t\t\t\te = x13<25:15>;\n\t\t\t}\n\t\t\telse{\n\t\t\t\ts = x13<25:15>;\n\t\t\t\te = xs<25:15>;\n"
+    },
+    {
+      "id": "T52.19",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\t\tex := 640;\n\t\t\t\tfinish;\n",
+      "new": "\t\t\t\tex := 640;\n\t\t\t\tif(edge_last) edge_start(x2, r2, g2, b2);\n\t\t\t\tfinish;\n"
+    },
+    {
+      "id": "T52.20",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tsel sr<8>, sg<8>, sb<8>, su<8>, sv<8>;\n\t\t\tsel er<8>, eg<8>, eb<8>, eu<8>, ev<8>;\n\t\t\tif(eval){ // ¶ÉÊ\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\tsr = r12<CMULS+7:CMULS>; sg = g12<CMULS+7:CMULS>; sb = b12<CMULS+7:CMULS>;\n\t\t\t\t\tsu = u12<TMULS+7:TMULS>; sv = v12<TMULS+7:TMULS>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\tsr = r23<CMULS+7:CMULS>; sg = g23<CMULS+7:CMULS>; sb = b23<CMULS+7:CMULS>;\n\t\t\t\t\tsu = u23<TMULS+7:TMULS>; sv = v23<TMULS+7:TMULS>;\n\t\t\t\t}\n\t\t\t\ter = r13<CMULS+7:CMULS>; eg = g13<CMULS+7:CMULS>; eb = b13<CMULS+7:CMULS>;\n\t\t\t\teu = u13<TMULS+7:TMULS>; ev = v13<TMULS+7:TMULS>;\n\t\t\t}\n\t\t\telse{ // EÉÊ\n\t\t\t\tsr = r13<CMULS+7:CMULS>; sg = g13<CMULS+7:CMULS>; sb = b13<CMULS+7:CMULS>;\n\t\t\t\tsu = u13<TMULS+7:TMULS>; sv = v13<TMULS+7:TMULS>;\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\ter = r12<CMULS+7:CMULS>; eg = g12<CMULS+7:CMULS>; eb = b12<CMULS+7:CMULS>;\n\t\t\t\t\teu = u12<TMULS+7:TMULS>; ev = v12<TMULS+7:TMULS>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\ter = r23<CMULS+7:CMULS>; eg = g23<CMULS+7:CMULS>; eb = b23<CMULS+7:CMULS>;\n\t\t\t\t\teu = u23<TMULS+7:TMULS>; ev = v23<TMULS+7:TMULS>;\n\t\t\t\t}\n",
+      "new": "\t\t\tsel sr<8>, sg<8>, sb<8>;\n\t\t\tsel er<8>, eg<8>, eb<8>;\n\t\t\tif(eval){ // convex to the left\n\t\t\t\tsr = rs<CMULS+7:CMULS>; sg = gs<CMULS+7:CMULS>; sb = bs<CMULS+7:CMULS>;\n\t\t\t\ter = r13<CMULS+7:CMULS>; eg = g13<CMULS+7:CMULS>; eb = b13<CMULS+7:CMULS>;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tsr = r13<CMULS+7:CMULS>; sg = g13<CMULS+7:CMULS>; sb = b13<CMULS+7:CMULS>;\n\t\t\t\ter = rs<CMULS+7:CMULS>; eg = gs<CMULS+7:CMULS>; eb = bs<CMULS+7:CMULS>;\n"
+    },
+    {
+      "id": "T52.21",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tdu := multu.con(((0b0||eu)-(0b0||su))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv := multv.con(((0b0||ev)-(0b0||sv))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.22",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tvu := su || TMULS#0b0;\n\t\t\tvv := sv || TMULS#0b0;\n\n\t\t\tif(upper){ // ã\n\t\t\t\tx12 += dx12;\n\t\t\t\tr12 += dr12;\n\t\t\t\tg12 += dg12;\n\t\t\t\tb12 += db12;\n\t\t\t\tu12 += du12;\n\t\t\t\tv12 += dv12;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tx23 += dx23;\n\t\t\t\tr23 += dr23;\n\t\t\t\tg23 += dg23;\n\t\t\t\tb23 += db23;\n\t\t\t\tu23 += du23;\n\t\t\t\tv23 += dv23;\n",
+      "new": "\t\t\tif(edge_last) edge_start(x2, r2, g2, b2);\n\t\t\telse{\n\t\t\t\tsel dx<26>, der<8+CMULS>, deg<8+CMULS>, deb<8+CMULS>;\n\t\t\t\tif(upper){ dx = dx12; der = dr12; deg = dg12; deb = db12; }\n\t\t\t\telse{ dx = dx23; der = dr23; deg = dg23; deb = db23; }\n\t\t\t\txs += dx;\n\t\t\t\trs += der;\n\t\t\t\tgs += deg;\n\t\t\t\tbs += deb;\n"
+    },
+    {
+      "id": "T52.23",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tu13 += du13;\n\t\t\tv13 += dv13;\n",
+      "new": ""
+    },
+    {
+      "id": "T53",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "Area: the words of a drawing command are loaded straight into the vertex registers (a fourth one for quads) as they arrive, instead of through a 16-word buffer of flip-flops and its multiplexers. The commands' clocks do not change. Only the texture page bits of GPUSTAT change a few words earlier, while the command is still arriving.",
+      "old": "\tmem CommandBuffer[16]<32>;\n",
+      "new": ""
+    },
+    {
+      "id": "T53.2",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\treg px1<11>, py1<11>, pc1<24>; // A_\n\treg px2<11>, py2<11>, pc2<24>; // B_\n\treg px3<11>, py3<11>, pc3<24>; // C_\n\n\treg pu1<8>, pv1<8>;\n\treg pu2<8>, pv2<8>;\n\treg pu3<8>, pv3<8>;\n",
+      "new": "\t// T53: the words of a command go straight to these registers instead of through a buffer of 16 words.\n\t// pc is a colour, or v || u with a texture (the texel is shown without the colour).\n\treg px1<11>, py1<11>, pc1<24>;\n\treg px2<11>, py2<11>, pc2<24>;\n\treg px3<11>, py3<11>, pc3<24>;\n\treg px4<11>, py4<11>, pc4<24>;\n"
+    },
+    {
+      "id": "T53.3",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\tCommandBuffer[BufferOffset] := din;\n",
+      "new": ""
+    },
+    {
+      "id": "T53.4",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\t}\n\t\telse cmd = cmd_reg;\n",
+      "new": "\t\t\tif((cmd<7>==0b0) & (cmd<5> | cmd<1>)){ // polygon, rectangle, fill; T53\n\t\t\t\tpc1 := din<23:0>;\n\t\t\t\tpc2 := din<23:0>;\n\t\t\t\tpc3 := din<23:0>;\n\t\t\t\tpc4 := din<23:0>;\n\t\t\t}\n\t\t}\n\t\telse cmd = cmd_reg;\n\n\t\t// T53\n\t\tsel is_poly, is_rect, is_copy, textured, whole, din_x<11>, din_y<11>;\n\t\tis_poly = cmd<7:5>==0b001;\n\t\tis_rect = cmd<7:5>==0b011;\n\t\tis_copy = cmd<7>; // video memory transfer\n\t\ttextured = (is_poly | is_rect) & cmd<2>;\n\t\t// position with the drawing offset; a size (rectangle, fill) and a transfer's position without\n\t\tif(is_poly | (is_rect & (BufferOffset==1))){\n\t\t\tdin_x = din<10:0> + drawOffsetX;\n\t\t\tdin_y = din<26:16> + drawOffsetY;\n\t\t}\n\t\telse{\n\t\t\twhole = BufferOffset==1;\n\t\t\tdin_x = (whole & din<10>) || din<9:0>;\n\t\t\tdin_y = (whole & din<26>) || (whole & din<25>) || din<24:16>;\n\t\t}\n\t\tif(BufferOffset==1){\n\t\t\tpx1 := din_x;\n\t\t\tpy1 := din_y;\n\t\t}\n\t\tif((BufferOffset==2) & (textured | is_copy)){ // u, v and palette, or the size of a transfer\n\t\t\tpc1 := 0x00 || din<15:0>;\n\t\t\tclut := din<31:16>;\n\t\t}\n\t\tif(is_poly){\n\t\t\tsel n_xy2, n_xy3, n_xy4, n_c2, n_c3, n_c4;\n\t\t\tif(cmd<4> & cmd<2>){\n\t\t\t\tn_xy2 = BufferOffset==4; n_c2 = BufferOffset==5;\n\t\t\t\tn_xy3 = BufferOffset==7; n_c3 = BufferOffset==8;\n\t\t\t\tn_xy4 = BufferOffset==10; n_c4 = BufferOffset==11;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tif(cmd<4> | cmd<2>){\n\t\t\t\t\tn_xy2 = BufferOffset==3; n_xy3 = BufferOffset==5; n_xy4 = BufferOffset==7;\n\t\t\t\t\tif(cmd<2>){\n\t\t\t\t\t\tn_c2 = BufferOffset==4; n_c3 = BufferOffset==6; n_c4 = BufferOffset==8;\n\t\t\t\t\t}\n\t\t\t\t\telse{\n\t\t\t\t\t\tn_c2 = BufferOffset==2; n_c3 = BufferOffset==4; n_c4 = BufferOffset==6;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\telse{\n\t\t\t\t\tn_xy2 = BufferOffset==2; n_xy3 = BufferOffset==3; n_xy4 = BufferOffset==4;\n\t\t\t\t\tn_c2 = 0b0; n_c3 = 0b0; n_c4 = 0b0;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif(n_xy2) par{ px2 := din_x; py2 := din_y; }\n\t\t\tif(n_xy3) par{ px3 := din_x; py3 := din_y; }\n\t\t\tif(n_xy4) par{ px4 := din_x; py4 := din_y; }\n\t\t\tif(n_c2) par{\n\t\t\t\tpc2 := din<23:0>;\n\t\t\t\tif(cmd<2>) tpage := din<29:16>;\n\t\t\t}\n\t\t\tif(n_c3) pc3 := din<23:0>;\n\t\t\tif(n_c4) pc4 := din<23:0>;\n\t\t}\n\t\tif((is_rect | (cmd==0x02)) & (BufferOffset==(0b001 || (is_rect & cmd<2>)))) par{ // size\n\t\t\tpx2 := din_x;\n\t\t\tpy2 := din_y;\n\t\t}\n"
+    },
+    {
+      "id": "T53.5",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\tpx1+drawOffsetX, py1+drawOffsetY, pc1, pu1, pv1,\n\t\tpx2+drawOffsetX, py2+drawOffsetY, pc2, pu2, pv2,\n\t\tpx3+drawOffsetX, py3+drawOffsetY, pc3, pu3, pv3,\n",
+      "new": "\t\tpx1, py1, pc1, pc1<7:0>, pc1<15:8>,\n\t\tpx2, py2, pc2, pc2<7:0>, pc2<15:8>,\n\t\tpx3, py3, pc3, pc3<7:0>, pc3<15:8>,\n"
+    },
+    {
+      "id": "T53.6",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\tpx1+drawOffsetX, py1+drawOffsetY,\n\t\tpx2+drawOffsetX, py2+drawOffsetY,\n\t\tpc1, clut, tpage, pu1, pv1, pu2, pv2, drawX, drawY, drawW, drawH);\n",
+      "new": "\t\tpx1, py1, px2, py2,\n\t\tpc1, clut, tpage, pc1<7:0>, pc1<15:8>, 8#0b0, 8#0b0, drawX, drawY, drawW, drawH);\n"
+    },
+    {
+      "id": "T53.7",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\t\tvram_p = CommandBuffer[1]<24:16> || CommandBuffer[1]<9:0>;\n\t\t\tvram_width = CommandBuffer[2]<15:0>;\n\t\t\tvram_height = CommandBuffer[2]<31:16>;\n",
+      "new": "\t\t\tvram_p = py1<8:0> || px1<9:0>;\n\t\t\tvram_width = pc1<15:0>;\n\t\t\tvram_height = clut;\n"
+    },
+    {
+      "id": "T53.8",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\tview_on();\n\t\tview_x = CommandBuffer[1]<9:0> + VramPosX<9:0>;\n\t\tview_y = CommandBuffer[1]<24:16> + VramPosY<8:0>;\n\t\tview_R = col<7:0>;\n",
+      "new": "\t\tview_on();\n\t\tview_x = px1<9:0> + VramPosX<9:0>;\n\t\tview_y = py1<8:0> + VramPosY<8:0>;\n\t\tview_R = col<7:0>;\n"
+    },
+    {
+      "id": "T53.9",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\tstatus_color_depth==0b0 : par{ // 15bit color\n\t\tview_on();\n\t\tview_x = CommandBuffer[1]<9:0> + VramPosX<9:0>;\n\t\tview_y = CommandBuffer[1]<24:16> + VramPosY<8:0>;\n",
+      "new": "\tstatus_color_depth==0b0 : par{ // 15bit color\n\t\tview_on();\n\t\tview_x = px1<9:0> + VramPosX<9:0>;\n\t\tview_y = py1<8:0> + VramPosY<8:0>;\n"
+    },
+    {
+      "id": "T53.10",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T53.",
+      "old": "\t\t\t\tcmd==0x02 : par{\n\t\t\t\t\t// FillFramebufferRect\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx2 := 0b0 || CommandBuffer[2]<9:0>;\n\t\t\t\t\tpy2 := 0b00 || CommandBuffer[2]<24:16>;\n\t\t\t\t\tfill.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x20) | (cmd==0x21) | (cmd==0x22) | (cmd==0x23) : par{\n\t\t\t\t\t// Mono3PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[2]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[2]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x24) | (cmd==0x25) | (cmd==0x26) | (cmd==0x27) : par{\n\t\t\t\t\t// Textured3PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpu1 := CommandBuffer[2]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[2]<15:8>;\n\t\t\t\t\tpx2 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpu2 := CommandBuffer[4]<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[4]<15:8>;\n\t\t\t\t\tpx3 := CommandBuffer[5]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[5]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpu3 := CommandBuffer[6]<7:0>;\n\t\t\t\t\tpv3 := CommandBuffer[6]<15:8>;\n\t\t\t\t\tclut := CommandBuffer[2]<31:16>;\n\t\t\t\t\ttpage := CommandBuffer[4]<29:16>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x28) | (cmd==0x29) | (cmd==0x2A) | (cmd==0x2B) : par{\n\t\t\t\t\t// Mono4PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[2]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[2]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto st2;\n\t\t\t\t}\n\t\t\t\t(cmd==0x2C) | (cmd==0x2D) | (cmd==0x2E) | (cmd==0x2F) : par{\n\t\t\t\t\t// MonoTextured4PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpx2 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpx3 := CommandBuffer[5]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[5]<26:16>;\n\t\t\t\t\tpu1 := CommandBuffer[2]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[2]<15:8>;\n\t\t\t\t\tpu2 := CommandBuffer[4]<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[4]<15:8>;\n\t\t\t\t\tpu3 := CommandBuffer[6]<7:0>;\n\t\t\t\t\tpv3 := CommandBuffer[6]<15:8>;\n\t\t\t\t\tclut := CommandBuffer[2]<31:16>;\n\t\t\t\t\ttpage := CommandBuffer[4]<29:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpc2 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpc3 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto st2;\n\t\t\t\t}\n\t\t\t\t(cmd==0x30) | (cmd==0x31) | (cmd==0x32) | (cmd==0x33) : par{\n\t\t\t\t\t// Gouraud3PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[2]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[5]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[5]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[4]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x34) | (cmd==0x35) | (cmd==0x36) | (cmd==0x37) : par{\n\t\t\t\t\t// GouraudTextured3PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpu1 := CommandBuffer[2]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[2]<15:8>;\n\t\t\t\t\tpx2 := CommandBuffer[4]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[4]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[3]<23:0>;\n\t\t\t\t\tpu2 := CommandBuffer[5]<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[5]<15:8>;\n\t\t\t\t\tpx3 := CommandBuffer[7]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[7]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[6]<23:0>;\n\t\t\t\t\tpu3 := CommandBuffer[8]<7:0>;\n\t\t\t\t\tpv3 := CommandBuffer[8]<15:8>;\n\t\t\t\t\tclut := CommandBuffer[2]<31:16>;\n\t\t\t\t\ttpage := CommandBuffer[5]<29:16>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x38) | (cmd==0x39) | (cmd==0x3A) | (cmd==0x3B) : par{\n\t\t\t\t\t// Gouraud4PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[2]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[5]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[5]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[4]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto st2;\n\t\t\t\t}\n\t\t\t\t(cmd==0x3C) | (cmd==0x3D) | (cmd==0x3E) | (cmd==0x3F) : par{\n\t\t\t\t\t// GouraudTextured4PointPoly\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpu1 := CommandBuffer[2]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[2]<15:8>;\n\t\t\t\t\tclut := CommandBuffer[2]<31:16>;\n\t\t\t\t\tpc2 := CommandBuffer[3]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[4]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[4]<26:16>;\n\t\t\t\t\tpu2 := CommandBuffer[5]<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[5]<15:8>;\n\t\t\t\t\ttpage := CommandBuffer[5]<29:16>;\n\t\t\t\t\tpc3 := CommandBuffer[6]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[7]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[7]<26:16>;\n\t\t\t\t\tpu3 := CommandBuffer[8]<7:0>;\n\t\t\t\t\tpv3 := CommandBuffer[8]<15:8>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto st2;\n\t\t\t\t}\n\t\t\t\t(cmd==0x60) | (cmd==0x61) | (cmd==0x62) | (cmd==0x63) | // 3\n\t\t\t\t(cmd==0x68) | (cmd==0x69) | (cmd==0x6A) | (cmd==0x6B) | // 2\n\t\t\t\t(cmd==0x70) | (cmd==0x71) | (cmd==0x72) | (cmd==0x73) | // 2\n\t\t\t\t(cmd==0x78) | (cmd==0x79) | (cmd==0x7A) | (cmd==0x7B) : par{ // 2\n\t\t\t\t\t// MonoRect\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tsel w<11>, h<11>;\n\t\t\t\t\tany{\n\t\t\t\t\t//\t(cmd==0x60) | (cmd==0x61) | (cmd==0x62) | (cmd==0x63) : par{\n\t\t\t\t\t\tcmd<4:3>==0b00 : par{\n\t\t\t\t\t\t\tw = 0b0 || CommandBuffer[2]<9:0>;\n\t\t\t\t\t\t\th = 0b00 || CommandBuffer[2]<24:16>;\n\t\t\t\t\t\t}\n\t\t\t\t\t//\t(cmd==0x68) | (cmd==0x69) | (cmd==0x6A) | (cmd==0x6B) : par{\n\t\t\t\t\t\tcmd<4:3>==0b01 : par{\n\t\t\t\t\t\t\tw = 1;\n\t\t\t\t\t\t\th = 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t//\t(cmd==0x70) | (cmd==0x71) | (cmd==0x72) | (cmd==0x73) : par{\n\t\t\t\t\t\tcmd<4:3>==0b10 : par{\n\t\t\t\t\t\t\tw = 8;\n\t\t\t\t\t\t\th = 8;\n\t\t\t\t\t\t}\n\t\t\t\t\t//\t(cmd==0x78) | (cmd==0x79) | (cmd==0x7A) | (cmd==0x7B) : par{\n\t\t\t\t\t\tcmd<4:3>==0b11 : par{\n\t\t\t\t\t\t\tw = 16;\n\t\t\t\t\t\t\th = 16;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tpx2 := CommandBuffer[1]<10:0> + w;\n\t\t\t\t\tpy2 := CommandBuffer[1]<26:16> + h;\n\t\t\t\t\trect.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x64) | (cmd==0x65) | (cmd==0x66) | (cmd==0x67) | // 4\n\t\t\t\t(cmd==0x6C) | (cmd==0x6D) | (cmd==0x6E) | (cmd==0x6F) | // 3\n\t\t\t\t(cmd==0x74) | (cmd==0x75) | (cmd==0x76) | (cmd==0x77) | // 3\n\t\t\t\t(cmd==0x7C) | (cmd==0x7D) | (cmd==0x7E) | (cmd==0x7F) : par{ // 3\n\t\t\t\t\t// TexturedRect\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx1 := CommandBuffer[1]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[1]<26:16>;\n\t\t\t\t\tpu1 := CommandBuffer[2]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[2]<15:8>;\n\t\t\t\t\tsel w<11>, h<11>;\n\t\t\t\t\tany{\n\t\t\t\t\t//\t(cmd==0x64) | (cmd==0x65) | (cmd==0x66) | (cmd==0x67) : par{\n\t\t\t\t\t\tcmd<4:3>==0b00 : par{\n\t\t\t\t\t\t\tw = 0b0 || CommandBuffer[3]<9:0>;\n\t\t\t\t\t\t\th = 0b00 || CommandBuffer[3]<24:16>;\n\t\t\t\t\t\t}\n\t\t\t\t\t//\t(cmd==0x6C) | (cmd==0x6D) | (cmd==0x6E) | (cmd==0x6F) : par{\n\t\t\t\t\t\tcmd<4:3>==0b01 : par{\n\t\t\t\t\t\t\tw = 1;\n\t\t\t\t\t\t\th = 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t//\t(cmd==0x74) | (cmd==0x75) | (cmd==0x76) | (cmd==0x77) : par{\n\t\t\t\t\t\tcmd<4:3>==0b10 : par{\n\t\t\t\t\t\t\tw = 8;\n\t\t\t\t\t\t\th = 8;\n\t\t\t\t\t\t}\n\t\t\t\t\t//\t(cmd==0x7C) | (cmd==0x7D) | (cmd==0x7E) | (cmd==0x7F) : par{\n\t\t\t\t\t\tcmd<4:3>==0b11 : par{\n\t\t\t\t\t\t\tw = 16;\n\t\t\t\t\t\t\th = 16;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tpx2 := CommandBuffer[1]<10:0> + w;\n\t\t\t\t\tpy2 := CommandBuffer[1]<26:16> + h;\n\t\t\t\t\tpu2 := CommandBuffer[2]<7:0> + w<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[2]<15:8> + h<7:0>;\n\t\t\t\t\tclut := CommandBuffer[2]<31:16>;\n\t\t\t\t\trect.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\telse : par{\ndbg_reg := 0x000000||cmd;\n\t\t\t\t\thalt(0xA6);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st2 if(^poly.drawing){\n\t\t\tany{\n\t\t\t\t(cmd==0x28) | (cmd==0x29) | (cmd==0x2A) | (cmd==0x2B) : par{\n\t\t\t\t\t// Mono4PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[2]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[2]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[4]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[4]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[0]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x2C) | (cmd==0x2D) | (cmd==0x2E) | (cmd==0x2F) : par{\n\t\t\t\t\t// Textured4PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpu1 := CommandBuffer[4]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[4]<15:8>;\n\t\t\t\t\tpx2 := CommandBuffer[5]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[5]<26:16>;\n\t\t\t\t\tpu2 := CommandBuffer[6]<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[6]<15:8>;\n\t\t\t\t\tpx3 := CommandBuffer[7]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[7]<26:16>;\n\t\t\t\t\tpu3 := CommandBuffer[8]<7:0>;\n\t\t\t\t\tpv3 := CommandBuffer[8]<15:8>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x38) | (cmd==0x39) | (cmd==0x3A) | (cmd==0x3B) : par{\n\t\t\t\t\t// Gouraud4PointPoly\n\t\t\t\t\tpx1 := CommandBuffer[3]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[3]<26:16>;\n\t\t\t\t\tpc1 := CommandBuffer[2]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[5]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[5]<26:16>;\n\t\t\t\t\tpc2 := CommandBuffer[4]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[7]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[7]<26:16>;\n\t\t\t\t\tpc3 := CommandBuffer[6]<23:0>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\t(cmd==0x3C) | (cmd==0x3D) | (cmd==0x3E) | (cmd==0x3F) : par{\n\t\t\t\t\t// GouraudTextured4PointPoly\n\t\t\t\t\tpc1 := CommandBuffer[3]<23:0>;\n\t\t\t\t\tpx1 := CommandBuffer[4]<10:0>;\n\t\t\t\t\tpy1 := CommandBuffer[4]<26:16>;\n\t\t\t\t\tpu1 := CommandBuffer[5]<7:0>;\n\t\t\t\t\tpv1 := CommandBuffer[5]<15:8>;\n\t\t\t\t\tpc2 := CommandBuffer[6]<23:0>;\n\t\t\t\t\tpx2 := CommandBuffer[7]<10:0>;\n\t\t\t\t\tpy2 := CommandBuffer[7]<26:16>;\n\t\t\t\t\tpu2 := CommandBuffer[8]<7:0>;\n\t\t\t\t\tpv2 := CommandBuffer[8]<15:8>;\n\t\t\t\t\tpc3 := CommandBuffer[9]<23:0>;\n\t\t\t\t\tpx3 := CommandBuffer[10]<10:0>;\n\t\t\t\t\tpy3 := CommandBuffer[10]<26:16>;\n\t\t\t\t\tpu3 := CommandBuffer[11]<7:0>;\n\t\t\t\t\tpv3 := CommandBuffer[11]<15:8>;\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\telse : par{\ndbg_reg := 0x000000||cmd;\n\t\t\t\t\thalt(0xA7);\n\t\t\t\t}\n\t\t\t}\n",
+      "new": "\t\t\t\tcmd<5>==0b0 : par{ // FillFramebufferRect\n\t\t\t\t\tfill.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t\tcmd<6:5>==0b01 : par{ // polygon of 3 or 4 points\n\t\t\t\t\tpoly.draw();\n\t\t\t\t\tif(cmd<3>) goto st2;\n\t\t\t\t\telse goto stend;\n\t\t\t\t}\n\t\t\t\tcmd<6:5>==0b11 : par{ // rectangle\n\t\t\t\t\tsel w<11>, h<11>;\n\t\t\t\t\tany{\n\t\t\t\t\t\tcmd<4:3>==0b00 : par{ w = px2; h = py2; }\n\t\t\t\t\t\tcmd<4:3>==0b01 : par{ w = 1; h = 1; }\n\t\t\t\t\t\tcmd<4:3>==0b10 : par{ w = 8; h = 8; }\n\t\t\t\t\t\tcmd<4:3>==0b11 : par{ w = 16; h = 16; }\n\t\t\t\t\t}\n\t\t\t\t\tpx2 := px1 + w;\n\t\t\t\t\tpy2 := py1 + h;\n\t\t\t\t\trect.draw();\n\t\t\t\t\tgoto stend;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st2 if(^poly.drawing){ // the second triangle: points 2, 3 and 4\n\t\t\tpx1 := px2; py1 := py2; pc1 := pc2;\n\t\t\tpx2 := px3; py2 := py3; pc2 := pc3;\n\t\t\tpx3 := px4; py3 := py4; pc3 := pc4;\n\t\t\tpoly.draw();\n\t\t\tgoto stend;\n"
+    },
+    {
+      "id": "T54",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "Area: rectangles are drawn by the polygon unit (same clocks per dot and line), which has the same texture reading and palette cache; drawRect and its memory block are no longer used.",
+      "old": "// T52: a textured polygon takes no colour, so u and v use the interpolators of r and g\n// texture 8.9(¼)\n",
+      "new": "// T52: a textured polygon takes no colour, so u and v use the interpolators of r and g\n// T54: also draws the rectangles (f_rect): from px1, py1 up to before px2, py2, colour or v || u in pc1.\n// They skip the edges: the interpolators hold the colour, or step u by one per dot and v by one per line.\n// texture 8.9(¼)\n"
+    },
+    {
+      "id": "T54.2",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\tinput px1<11>, py1<11>, pc1<24>, pu1<8>, pv1<8>; // A_\n\tinput px2<11>, py2<11>, pc2<24>, pu2<8>, pv2<8>; // B_\n\tinput px3<11>, py3<11>, pc3<24>, pu3<8>, pv3<8>; // C_\n\tinput clut<16>, tpage<14>;\n\tinput drawX<10>, drawY<10>, drawW<10>, drawH<10>;\n\tinstrin con(px1, py1, pc1, pu1, pv1, px2, py2, pc2, pu2, pv2, px3, py3, pc3, pu3, pv3, clut, tpage, drawX, drawY, drawW, drawH);\n",
+      "new": "\tinput px1<11>, py1<11>, pc1<24>; // A_\n\tinput px2<11>, py2<11>, pc2<24>; // B_\n\tinput px3<11>, py3<11>, pc3<24>; // C_\n\tinput clut<16>, tpage<14>;\n\tinput drawX<10>, drawY<10>, drawW<10>, drawH<10>;\n\tinstrin con(px1, py1, pc1, px2, py2, pc2, px3, py3, pc3, clut, tpage, drawX, drawY, drawW, drawH);\n"
+    },
+    {
+      "id": "T54.3",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\tcompare_s11 cmp_ex, cmp_ey, cmp_x, cmp_y, cmp_w, cmp_h;\n\n\tsel u<8>, v<8>;\n\n\tinput f_dither;\n",
+      "new": "\tcompare_s11 cmp_x, cmp_y, cmp_w, cmp_h;\n\n\tsel u<8>, v<8>;\n\n\tinput f_dither, f_rect;\n"
+    },
+    {
+      "id": "T54.4",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\tsel c1<24>, c2<24>, c3<24>; // T52\n\t\tif(f_texture){\n\t\t\tc1 = 8#0b0 || pv1 || pu1;\n\t\t\tc2 = 8#0b0 || pv2 || pu2;\n\t\t\tc3 = 8#0b0 || pv3 || pu3;\n\t\t}\n\t\telse{\n\t\t\tc1 = pc1;\n\t\t\tc2 = pc2;\n\t\t\tc3 = pc3;\n\t\t}\n",
+      "new": ""
+    },
+    {
+      "id": "T54.5",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\ts1_c1 = c2; s1_c2 = c1;\n",
+      "new": "\t\t\ts1_c1 = pc2; s1_c2 = pc1;\n"
+    },
+    {
+      "id": "T54.6",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\ts1_c1 = c1; s1_c2 = c2;\n",
+      "new": "\t\t\ts1_c1 = pc1; s1_c2 = pc2;\n"
+    },
+    {
+      "id": "T54.7",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\ts2_c1 = c3; s2_c3 = s1_c1;\n",
+      "new": "\t\t\ts2_c1 = pc3; s2_c3 = s1_c1;\n"
+    },
+    {
+      "id": "T54.8",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\ts2_c1 = s1_c1; s2_c3 = c3;\n",
+      "new": "\t\t\ts2_c1 = s1_c1; s2_c3 = pc3;\n"
+    },
+    {
+      "id": "T54.9",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\tif(f_dither & ^f_texture){ // Dither tpage<9>==0b1\n",
+      "new": "\tif(f_dither & ^f_texture & ^f_rect){ // Dither tpage<9>==0b1\n"
+    },
+    {
+      "id": "T54.10",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\tinstruct delta_add par{\n\t\tif(sw_view_half_width){\n\t//\tif(under640 & (x<0>==0b0)){\n\t\t\tx += 2;\n\t\t\tvr += dr << 1;\n\t\t\tvg += dg << 1;\n",
+      "new": "\tinstrself v_step(two); // T54: next line of a rectangle\n\tsel two, half, vg_add<8+CMULS>;\n\thalf = sw_view_half_width & (^f_rect | (sx-0b01010000000)<10>);\n\tinstruct delta_add par{\n\t\tif(half){\n\t\t\tx += 2;\n\t\t\tvr += dr << 1;\n"
+    },
+    {
+      "id": "T54.11",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\tvg += dg;\n\t\t\tvb += db;\n\t\t}\n\t}\n\n\tstage draw_stg {\n\t\tsel under640;\n\t\tfirst_state st1;\n\t\tpar{\n\t\t\tunder640 = (x1-0b01010000000)<10>; // x < 640\n\t\t\tif(0b0){\n\t\t\t\tcmp_ex.gt(0,0); cmp_ex.lt(0,0); cmp_ex.lte(0,0);\n\t\t\t\tcmp_ey.gt(0,0); cmp_ey.lt(0,0); cmp_ey.lte(0,0);\n",
+      "new": "\t\t\tvb += db;\n\t\t}\n\t}\n\tif(v_step){\n\t\tvg_add = 6#0b0 || (two & f_texture) || (^two & f_texture) || CMULS#0b0;\n\t}\n\telse{\n\t\tif(half) vg_add = dg << 1;\n\t\telse vg_add = dg;\n\t}\n\tif(delta_add | v_step) vg += vg_add;\n\tsel rest_x<12>, rest_y<11>, x_end, y_end;\n\trest_x = (x<10> || x) - (ex<10> || ex);\n\trest_y = y - ey;\n\tif(f_rect){ // the end may lie at 1024, which reads as negative\n\t\tx_end = ^rest_x<10>;\n\t\ty_end = ^rest_y<10>;\n\t}\n\telse{\n\t\tx_end = ^rest_x<11>;\n\t\ty_end = ^rest_y<10> | ey<10>; // y is not negative here\n\t}\n\n\tstage draw_stg {\n\t\tfirst_state st1;\n\t\tpar{\n\t\t\tif(0b0){\n"
+    },
+    {
+      "id": "T54.12",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\tvertex_sort();\n\t\t\tgenerate bilinear_vbase.do();\n\t\t\tgoto st2;\n",
+      "new": "\t\t\tif(f_rect){\n\t\t\t\tif((py1<10> & py2<10>) | (px1<10> & px2<10>)) finish; // y < 0, x < 0\n\t\t\t\telse goto st3;\n\t\t\t\ty := py1;\n\t\t\t\tey := py2;\n\t\t\t\tsx := px1;\n\t\t\t\tex := px2;\n\t\t\t\tvg := pc1<15:8> || CMULS#0b0;\n\t\t\t\tvb := pc1<23:16> || CMULS#0b0;\n\t\t\t\tdr := 7#0b0 || f_texture || CMULS#0b0;\n\t\t\t\tdg := 17#0b0;\n\t\t\t\tdb := 17#0b0;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tvertex_sort();\n\t\t\t\tgenerate bilinear_vbase.do();\n\t\t\t\tgoto st2;\n\t\t\t}\n"
+    },
+    {
+      "id": "T54.13",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\t\t| (sw_view_half_height & (y<0>==0b1))\n\t\t\t\t: par{\n\t\t\t\t\ty++;\n\t\t\t\t\tgenerate bilinear_hbase.do();\n\t\t\t\t}\n\t\t\t\t//((y-ey)<10>==0b0) // y >= ey\n\t\t\t\tcmp_ey.gte(y, ey).result // y >= ey\n",
+      "new": "\t\t\t\t| (sw_view_half_height & (y<0>==0b1) & ^f_rect)\n\t\t\t\t: par{\n\t\t\t\t\ty++;\n\t\t\t\t\tif(f_rect) v_step(0b0);\n\t\t\t\t\telse generate bilinear_hbase.do();\n\t\t\t\t}\n\t\t\t\t//((y-ey)<10>==0b0) // y >= ey\n\t\t\t\ty_end // y >= ey\n"
+    },
+    {
+      "id": "T54.14",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\tx := sx;\n\t\t}\n",
+      "new": "\t\t\tx := sx;\n\t\t\tif(f_rect) vr := pc1<7:0> || CMULS#0b0;\n\t\t}\n"
+    },
+    {
+      "id": "T54.15",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\t\tcmp_ex.gte(x, ex).result // x >= ex\n\t\t\t\t| cmp_w.gt(x, 0b0||drawW).result // x > drawW\n\t\t\t\t| (sx<10> & ex<10>)\n\t\t\t){\n\t\t\t\ty++;\n\t\t\t\tgenerate bilinear_hbase.do();\n\t\t\t\tvram_flush();\n",
+      "new": "\t\t\t\tx_end // x >= ex\n\t\t\t\t| cmp_w.gt(x, 0b0||drawW).result // x > drawW\n\t\t\t\t| (sx<10> & ex<10>)\n\t\t\t){\n\t\t\t\tif(f_rect){\n\t\t\t\t\tv_step(sw_view_half_height);\n\t\t\t\t\tif(sw_view_half_height) y += 2;\n\t\t\t\t\telse y++;\n\t\t\t\t}\n\t\t\t\telse{\n\t\t\t\t\ty++;\n\t\t\t\t\tgenerate bilinear_hbase.do();\n\t\t\t\t\tvram_flush();\n\t\t\t\t}\n"
+    },
+    {
+      "id": "T54.16",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T54.",
+      "old": "\t\t\t\t\t\t\tif((x-0b01010000000)<10>){ // x < 640\n",
+      "new": "\t\t\t\t\t\t\tif((x-0b01010000000)<10> | f_rect){ // x < 640\n"
+    },
+    {
+      "id": "T54g",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "Area: rectangles are drawn by the polygon unit.",
+      "old": "%i \"drawRect.h\"\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.2",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\tdrawRect rect;\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.3",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t\trect.sw_view_half_width();\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.4",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t\trect.sw_view_half_height();\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.5",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t\tpx1, py1, pc1, pc1<7:0>, pc1<15:8>,\n\t\tpx2, py2, pc2, pc2<7:0>, pc2<15:8>,\n\t\tpx3, py3, pc3, pc3<7:0>, pc3<15:8>,\n\t\tclut, tpage, drawX, drawY, drawW, drawH);\n\tpoly.f_dither = tpage<9>;\n",
+      "new": "\t\tpx1, py1, pc1,\n\t\tpx2, py2, pc2,\n\t\tpx3, py3, pc3,\n\t\tclut, tpage, drawX, drawY, drawW, drawH);\n\tpoly.f_dither = tpage<9>;\n\tpoly.f_rect = cmd<6>; // T54\n"
+    },
+    {
+      "id": "T54g.6",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\n\trect.con(\n\t\tpx1, py1, px2, py2,\n\t\tpc1, clut, tpage, pc1<7:0>, pc1<15:8>, 8#0b0, 8#0b0, drawX, drawY, drawW, drawH);\n\trect.f_texture =\n\t\tcmd<2>;\n\t//\t(cmd==0x64) | (cmd==0x65) | (cmd==0x66) | (cmd==0x67) |\n\t//\t(cmd==0x6C) | (cmd==0x6D) | (cmd==0x6E) | (cmd==0x6F) |\n\t//\t(cmd==0x74) | (cmd==0x75) | (cmd==0x76) | (cmd==0x77) |\n\t//\t(cmd==0x7C) | (cmd==0x7D) | (cmd==0x7E) | (cmd==0x7F);\n\trect.f_texblend =\n\t\t(cmd<0>==0b0);\n\t//\t(cmd==0x64) | (cmd==0x66) | (cmd==0x6C) | (cmd==0x6E) |\n\t//\t(cmd==0x74) | (cmd==0x76) | (cmd==0x7C) | (cmd==0x7E);\n\trect.f_semitrans =\n\t\tcmd<1>;\n\t//\t(cmd==0x62) | (cmd==0x6A) | (cmd==0x66) | (cmd==0x67) | (cmd==0x6E) | (cmd==0x6F) |\n\t//\t(cmd==0x72) | (cmd==0x7A) | (cmd==0x76) | (cmd==0x77) | (cmd==0x7E) | (cmd==0x7F);\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.7",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\tinstruct rect.view_on par{\n\t\tview_on();\n\t\tview_x = rect.view_x + view_offset_x;\n\t\tview_y = rect.view_y + view_offset_y;\n\t\tview_R = rect.out_R;\n\t\tview_G = rect.out_G;\n\t\tview_B = rect.out_B;\n\t}\n\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.8",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t}\n\tinstruct rect.vram_read_req par{\n\t\tvram_read_req(rect.vram_adrs, 1);\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.9",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t\trect.vram_ack();\n\t}\n\tpoly.vram_read_data = vram_read_data<15:0>;\n\trect.vram_read_data = vram_read_data<15:0>;\n\n\tinstruct poly.tcache_read tcache.read(poly.tcache_adrs);\n\tinstruct rect.tcache_read tcache.read(rect.tcache_adrs);\n",
+      "new": "\t}\n\tpoly.vram_read_data = vram_read_data<15:0>;\n\n\tinstruct poly.tcache_read tcache.read(poly.tcache_adrs);\n"
+    },
+    {
+      "id": "T54g.10",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\trect.tcache_dout = tcache.dout;\n\trect.tcache_ack = tcache.ack;\n",
+      "new": ""
+    },
+    {
+      "id": "T54g.11",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t\t\t\t\trect.draw();\n",
+      "new": "\t\t\t\t\tpoly.draw();\n"
+    },
+    {
+      "id": "T54g.12",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "See T54g.",
+      "old": "\t\t\tif((^fill.drawing) & (^poly.drawing) & (^rect.drawing)){\n",
+      "new": "\t\t\tif((^fill.drawing) & (^poly.drawing)){\n"
+    },
+    {
       "id": "T46",
       "file": "VGA_ctrl.sflp",
       "upstream_sha256": "5a03104ac855953d74c235c4be5034137a1c4106cdfb93a1725282756c3e401b",
@@ -2345,6 +3119,10 @@
     {
       "file": "sfl/xa_audio.h",
       "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput pcm;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, empty, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
+    },
+    {
+      "file": "sfl/io_shadow.h",
+      "content": "// Interface of Pocket/rtl/io_shadow.sv\ndeclare io_shadow\n{\n\tinput A<6>, Din<32>;\n\tinstrin wr;\n\toutput Dout<32>;\n}\n"
     }
   ],
   "copied_inputs": [
