@@ -152,7 +152,7 @@ def patch(raw: bytes, fixes: list, label: str) -> tuple[bytes, list]:
 def run(cmd, cwd, timeout, stdout=None):
     print('$ ' + ' '.join(str(c) for c in cmd), flush=True)
     env = {'PYTHONDONTWRITEBYTECODE': '1', 'LC_ALL': 'C', 'PATH': os.environ.get('PATH', '/usr/bin:/bin')}
-    result = subprocess.run([str(c) for c in cmd], cwd=cwd, timeout=timeout, env=env,
+    result = subprocess.run([str(c) for c in cmd], cwd=cwd, timeout=timeout, env=env, check=False,
                             stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode:
         err = result.stderr.decode('latin-1', 'replace').strip()[-3000:]

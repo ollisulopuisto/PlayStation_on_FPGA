@@ -81,7 +81,7 @@ def run(cmd, timeout, **kw):
     print('$ ' + ' '.join(str(c) for c in cmd), flush=True)
     try:
         return subprocess.run([str(c) for c in cmd], timeout=timeout, text=True,
-                              capture_output=True, **kw)
+                              capture_output=True, check=False, **kw)
     except FileNotFoundError:
         fail('missing tool: ' + str(cmd[0]))
     except subprocess.TimeoutExpired:

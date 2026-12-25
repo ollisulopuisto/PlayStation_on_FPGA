@@ -7,7 +7,7 @@ import argparse
 import hashlib
 import json
 import zipfile
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 from convert_rbf_r import convert
@@ -39,6 +39,7 @@ def package(rbf: Path, output: Path, build_commit: str) -> Path:
     if output.exists():
         raise FileExistsError(f"output directory already exists: {output}")
 
+    today = datetime.now().astimezone().date()  # one date for the JSON and the file name
     core_dir = output / "Cores" / f"{AUTHOR}.{SHORTNAME}"
     core_dir.mkdir(parents=True)
     converted = core_dir / BITSTREAM
@@ -51,7 +52,7 @@ def package(rbf: Path, output: Path, build_commit: str) -> Path:
                 "platform_ids": ["pocketdiag"], "shortname": SHORTNAME,
                 "description": "Pocket video diagnostic", "author": AUTHOR,
                 "url": "https://github.com/pgate1/PlayStation_on_FPGA",
-                "version": VERSION, "date_release": date.today().isoformat(),
+                "version": VERSION, "date_release": today.isoformat(),
             },
             "framework": {
                 "target_product": "Analogue Pocket", "version_required": "1.1",
@@ -86,7 +87,7 @@ def package(rbf: Path, output: Path, build_commit: str) -> Path:
     if len(list(core_dir.glob("*.json"))) != 7:
         raise AssertionError("package must contain all seven required JSON definitions")
 
-    archive = output / f"{AUTHOR}.{SHORTNAME}_{VERSION}_{date.today():%Y%m%d}.zip"
+    archive = output / f"{AUTHOR}.{SHORTNAME}_{VERSION}_{today:%Y%m%d}.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as bundle:
         for path in sorted((output / "Cores").rglob("*")) + sorted(platform_dir.rglob("*")):
             if path.is_file():

@@ -36,8 +36,7 @@ def run_command(command: list[str], *, timeout: int, label: str) -> subprocess.C
             command,
             cwd=REPOSITORY_ROOT,
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=timeout,
             check=False,
         )

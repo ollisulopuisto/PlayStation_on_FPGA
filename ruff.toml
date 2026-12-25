@@ -1,0 +1,29 @@
+# Rules that find defects. The house style (one-line ifs, % formatting, long
+# lines, short names) is not linted. Run with tools/lint.sh.
+target-version = "py310"  # Ubuntu 22.04, where the CI jobs run
+
+[lint]
+select = [
+    "F", "E7", "E9", "W6",          # names, syntax, comparisons
+    "B", "BLE", "A", "ARG", "PIE",  # likely bugs
+    "S",                            # security
+    "PLE", "PLW", "RUF", "SIM115", "UP022",
+    "DTZ", "LOG", "ISC", "RSE", "TID", "T10", "PGH", "YTT", "PERF1",
+]
+ignore = [
+    "E701", "E702", "E741",                        # house style
+    "RUF001", "RUF002", "RUF003", "RUF005", "RUF023",
+    "RUF100",                                      # "noqa: E402" stays for editors
+    "B905",                                        # zip() of equally long lists
+    "PLW2901",                                     # a loop variable normalised in place
+    "S311",                                        # random numbers are test stimulus
+    "S603", "S607",                                # tools come from PATH, arguments are lists
+]
+
+[lint.per-file-ignores]
+"**/test_*.py" = ["S101", "ARG005"]
+"tools/sflc/tests/run_tests.py" = ["ARG005"]
+"Pocket/sim/bench/run_bench.py" = ["PLW0603", "PLW1510"]
+# The translator's output is compared byte by byte; it does not change for lint alone.
+"tools/sflc/sflc.py" = ["B007", "PERF102"]
+"tools/sflc/sflp_parse.py" = ["RUF059"]

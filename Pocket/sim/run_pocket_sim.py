@@ -28,7 +28,7 @@ EXCLUDE = {'ram_320x240x15_dp_2k5.sv', 'ram_320x240x15_dp.sv', 'VirtualJTAG.v', 
 
 def sh(cmd, **kw):
     print('$ ' + ' '.join(str(c) for c in cmd), flush=True)
-    return subprocess.run([str(c) for c in cmd], **kw)
+    return subprocess.run([str(c) for c in cmd], check=False, **kw)  # callers look at returncode
 
 
 def build(bdir, jobs):
@@ -51,12 +51,13 @@ def build(bdir, jobs):
         defines.append('-DSIM_DCACHE')  # the bench checks data cache hits against the scoreboard (+dchk=N)
     if 'sfifo_lvl' in (bdir / 'core' / 'core_top.v').read_text(encoding='latin-1'):
         defines.append('-DSIM_SFIFO')  # option sram-loader-fifo
-    r = sh(['verilator', '--binary', '--timing', '-O3', '--x-assign', 'fast', '--x-initial', '0',
-            '-Wno-fatal', '-Wno-lint', '-Wno-style', '-Wno-WIDTH', '-Wno-MULTIDRIVEN', '-Wno-UNOPTFLAT',
-            '-Wno-PINMISSING', '-Wno-TIMESCALEMOD', '-Wno-CASEINCOMPLETE', '-Wno-LATCH',
-            '-DSIM_CORE_PERIOD_NS=%.4f' % (1000.0 / core_mhz), '-DSIM_SDRAM_PHASE=%d' % phase_deg, *defines,
-            '--top-module', 'tb_pocket_boot', '-j', str(jobs), '--Mdir', sim, *files],
-           stdout=open(sim / 'verilator.log', 'w'), stderr=subprocess.STDOUT)
+    with (sim / 'verilator.log').open('w') as log:
+        r = sh(['verilator', '--binary', '--timing', '-O3', '--x-assign', 'fast', '--x-initial', '0',
+                '-Wno-fatal', '-Wno-lint', '-Wno-style', '-Wno-WIDTH', '-Wno-MULTIDRIVEN', '-Wno-UNOPTFLAT',
+                '-Wno-PINMISSING', '-Wno-TIMESCALEMOD', '-Wno-CASEINCOMPLETE', '-Wno-LATCH',
+                '-DSIM_CORE_PERIOD_NS=%.4f' % (1000.0 / core_mhz), '-DSIM_SDRAM_PHASE=%d' % phase_deg, *defines,
+                '--top-module', 'tb_pocket_boot', '-j', str(jobs), '--Mdir', sim, *files],
+               stdout=log, stderr=subprocess.STDOUT)
     if r.returncode:
         sys.exit('verilator failed, see %s' % (sim / 'verilator.log'))
     print('BUILT', sim / 'Vtb_pocket_boot')

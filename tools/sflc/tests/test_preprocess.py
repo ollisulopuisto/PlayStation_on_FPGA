@@ -45,7 +45,7 @@ class PreprocessTests(unittest.TestCase):
             "#endif\n"
         )
         defines = set()
-        lines, includes, macros = sflp_parse.preprocess(src, defines)
+        lines, _, _ = sflp_parse.preprocess(src, defines)
         self.assertIn("FOO", defines)
         self.assertEqual(lines[2], "line_foo")
         self.assertEqual(lines[4], "")
