@@ -2,6 +2,16 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## Not released yet (branch perf/compat)
+
+- Two commands of the 3D unit that games use for coloured light and fog, CDP
+  and DCPL, no longer stop the core for good. Upstream left them out.
+- Distant scenery is sorted correctly: the average depth of a triangle became
+  0 when its corners were further away than about 10,900.
+- An instruction the CPU does not know raises the console's exception, and an
+  unknown 3D command does nothing. Both used to stop the core.
+- Pocket/gte compares the 3D unit with results recorded on a console.
+
 ## [v26.12.24.4] - 2026-12-24
 
 - Voices and sound uploads no longer go wrong when the memory is busy. The

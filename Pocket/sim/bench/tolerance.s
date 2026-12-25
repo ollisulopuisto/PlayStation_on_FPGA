@@ -123,6 +123,53 @@
 	and   $10, $10, $11
 	bnez  $10, 8b
 	nop
+	step 10                   # GTE: CDP, DCPL, and functions and moves without a meaning
+	lui   $9, 0x4000          # coprocessor 2 on, exceptions go to RAM
+	mtc0  $9, $12
+	nop
+	nop
+	.word 0x4A280414          # CDP
+	.word 0x4A680029          # DCPL
+	.word 0x4A00001A
+	.word 0x4A00003B
+	mfc2  $10, $22
+	nop
+	.word 0x49000000
+	nop
+	step 11                   # instructions without a meaning raise an exception: reserved, or coprocessor
+	bal   10f
+	nop
+	mfc0  $26, $13            # the handler: cause to $26, return behind the instruction
+	mfc0  $27, $14
+	nop
+	addiu $27, $27, 4
+	jr    $27
+	.word 0x42000010          # rfe
+10:	li    $10, 6
+	move  $11, $17
+11:	lw    $9, 0($31)
+	addiu $31, $31, 4
+	sw    $9, 0x80($11)
+	addiu $10, $10, -1
+	bnez  $10, 11b
+	addiu $11, $11, 4
+	.macro trap word, code
+	li    $26, 0
+	.word \word
+	nop
+	nop
+	andi  $26, $26, 0x7C
+	li    $10, \code
+12:	bne   $26, $10, 12b
+	nop
+	.endm
+	trap  0x0000000C, 0x20    # syscall, as a control
+	trap  0x00000001, 0x28
+	trap  0x0000003F, 0x28
+	trap  0x60000000, 0x28
+	trap  0xFC000000, 0x28
+	trap  0x44000000, 0x2C
+	trap  0x4C000000, 0x2C
 	lui   $8, 0x600D
 	ori   $8, $8, 0x600D
 	sw    $8, 0x1FFC($17)
