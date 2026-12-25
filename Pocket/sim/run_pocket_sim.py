@@ -42,7 +42,7 @@ def build(bdir, jobs):
     rtl = bdir / 'ps1' / 'rtl'
     files = [bdir / 'core' / 'core_top.v', bdir / 'core' / 'core_bridge_cmd.v', bdir / 'apf' / 'common.v',
              *sorted(p for p in rtl.iterdir() if p.suffix in ('.sv', '.v') and p.name not in EXCLUDE),
-             BENCH / 'sim_ip_stubs.sv', BENCH / 'tb_pocket_boot.sv']
+             BENCH / 'sim_ip_stubs.sv', BENCH / 'tb_pocket_boot.sv', BENCH / 'tty_snoop.sv']
     sim = bdir / 'sim'
     sim.mkdir(exist_ok=True)
     # a core.sflp with the CPU-command hold (candidate T12) exposes cpu_pend; the bench reports it
