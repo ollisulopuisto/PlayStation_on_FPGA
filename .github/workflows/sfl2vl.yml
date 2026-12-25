@@ -11,7 +11,9 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - name: Install i386 libc
         run: |
           sudo dpkg --add-architecture i386
@@ -19,7 +21,7 @@ jobs:
           sudo apt-get install -y -qq libc6:i386
       - name: Fetch archived sfl2vl (2010 Linux i386, evaluation mode)
         run: |
-          curl -sSL --retry 5 -o sfl2vl.tgz \
+          curl -sSfL --retry 5 -o sfl2vl.tgz \
             "https://web.archive.org/web/2id_/http://www.overtone.co.jp/binaries/sfl2vlbin-i386-linux-20100412.tar.gz"
           echo "b67fd7216f5f5ca4222ef77a7d68c1c1e19dd45ebf6f5ad5e0522668f57724c1  sfl2vl.tgz" | sha256sum -c
           mkdir -p "$RUNNER_TEMP/sfl2vl" && tar -xzf sfl2vl.tgz -C "$RUNNER_TEMP/sfl2vl"
@@ -27,7 +29,7 @@ jobs:
           rm sfl2vl.tgz
       - name: Run probes
         run: mkdir -p out && (tools/sflc/ci_sfl2vl.sh out | tee out/summary.txt) || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: sfl2vl-probe-out
           path: out/
