@@ -7,10 +7,14 @@ module tb_spu_shared;
   parameter int INTPL = 0;
   parameter int TICKS = 1600;
   parameter int SEED  = 32'h1234abcd;
+  parameter longint CLKHZ = 50000000;   // the core runs at 40 MHz
+  parameter int CAPWAIT = 0;            // clocks the engine waits for each capture-buffer write
+  parameter int FAST = 0;               // 1: every voice at the highest pitch (the engine's worst case)
   reg clk = 0, reset = 1;
   reg run33 = 0;
   reg io_set = 0, io_get = 0;
   reg [15:0] io_A = 0, io_Din = 0;
+  reg [7:0] rd_A = 0;                   // the CPU's address register: set at the rising edge
   wire [15:0] r_io_Dout, n_io_Dout;
   wire r_rreq, r_wreq, n_rreq, n_wreq;
   wire [17:0] r_vA, n_vA;
@@ -28,12 +32,23 @@ module tb_spu_shared;
     .read_req(r_rreq), .write_req(r_wreq), .vA(r_vA), .vDout(r_vDout), .vDin(r_vDin), .ack(r_ack),
     .dma_doing(1'b0), .sw_intpl_off(sw_intpl_off), .sw_reverb_off(1'b1), .sw_spuenv_off(1'b0),
     .voice_out_L(r_outL), .voice_out_R(r_outR), .disp_env(r_env), .halt_code(r_halt), .dbg(r_dbg));
+  wire cap_req;
+  integer cap_wait = 0;
   spu_dsp_shared new_dsp (.p_reset(reset), .m_clock(clk), .io_set(io_set), .io_A(io_A), .io_Din(io_Din),
-    .io_get(io_get), .io_Dout(n_io_Dout), .CtrlRvb(1'b0), .CtrlIRQ(1'b0), .run33(run33),
+    .io_get(io_get), .rd_A(rd_A), .io_Dout(n_io_Dout), .CtrlRvb(1'b0), .CtrlIRQ(1'b0), .run33(run33),
     .read_req(n_rreq), .write_req(n_wreq), .vA(n_vA), .vDout(n_vDout), .vDin(n_vDin), .ack(n_ack),
-    .cap_req(), .cap_ch(), .cap_data(), .cap_ack(1'b1),
+    .cap_req(cap_req), .cap_ch(), .cap_data(), .cap_ack(cap_req && cap_wait == CAPWAIT),
     .dma_doing(1'b0), .sw_intpl_off(sw_intpl_off), .sw_reverb_off(1'b1), .sw_spuenv_off(1'b0),
     .voice_out_L(n_outL), .voice_out_R(n_outR), .disp_env(n_env), .halt_code(n_halt), .dbg(n_dbg));
+
+  always @(posedge clk) cap_wait <= cap_req && cap_wait != CAPWAIT ? cap_wait + 1 : 0;
+
+  // Key events carry the low SB bits of their tick: the engine must never be that far behind.
+  integer lag = 0, max_lag = 0;
+  always @(posedge clk) if (!reset && new_dsp.es == new_dsp.E_STEP) begin
+    lag = (new_dsp.tick_cnt - new_dsp.w.tick_done) & 255;
+    if (lag > max_lag) max_lag = lag;
+  end
 
   wire [15:0] ref_L [24];
   wire [15:0] ref_R [24];
@@ -92,7 +107,7 @@ module tb_spu_shared;
   always @(posedge clk) begin
     if (reset) begin run33 <= 0; acc <= 0; dc <= 1; tick <= 0; end
     else begin
-      if (acc + 33868800 >= 50000000) begin acc <= acc + 33868800 - 50000000; run33 <= 1; end
+      if (acc + 33868800 >= CLKHZ) begin acc <= acc + 33868800 - CLKHZ; run33 <= 1; end
       else begin acc <= acc + 33868800; run33 <= 0; end
       if (run33) begin if (dc == 192) begin dc <= 1; tick <= tick + 1; end else dc <= dc + 1; end
     end
@@ -129,7 +144,7 @@ module tb_spu_shared;
   // Engine progress: last tick each voice has fully processed (for parameter
   // writes, which the shared engine samples when it visits a voice).
   reg [7:0] done_tick [0:23];
-  always @(posedge clk) if (!reset && new_dsp.swe && !new_dsp.init_busy) done_tick[new_dsp.swv] <= new_dsp.swdata.tick_done;
+  always @(posedge clk) if (!reset && new_dsp.swe && !new_dsp.init_busy) done_tick[new_dsp.cv] <= new_dsp.w.tick_done;
   function automatic bit engine_caught_up();
     engine_caught_up = 1;
     for (int k = 0; k < 24; k++) if (done_tick[k] !== new_dsp.tick_cnt) engine_caught_up = 0;
@@ -147,6 +162,7 @@ module tb_spu_shared;
     integer v;
     begin
       for (v = 0; v < 24; v = v + 1) begin
+        @(posedge clk); #1 rd_A = 8'h06 + (v << 3);
         @(negedge clk); io_A = 16'h1C0C + (v << 4); io_get = 1; #1;
         if (r_io_Dout !== n_io_Dout) begin
           errors = errors + 1;
@@ -193,7 +209,7 @@ module tb_spu_shared;
     for (v = 0; v < 24; v = v + 1) begin
       wr(16'h1C00 + (v << 4), rnd() & 16'h7FFF);
       wr(16'h1C02 + (v << 4), rnd() & 16'h7FFF);
-      wr(16'h1C04 + (v << 4), 16'h0400 + rnd() % 16'h3C00);
+      wr(16'h1C04 + (v << 4), FAST ? 16'h3FFF : 16'h0400 + rnd() % 16'h3C00);
       wr(16'h1C06 + (v << 4), 16'h0400 + ((rnd() % 1900) << 1));   // 8-byte units, block aligned
       wr(16'h1C08 + (v << 4), rnd());
       wr(16'h1C0A + (v << 4), rnd());
@@ -217,7 +233,7 @@ module tb_spu_shared;
           case (i)
             0: wr(16'h1D8C + ((v >= 16) ? 2 : 0), 16'h1 << (v % 16));
             1: wr(16'h1D88 + ((v >= 16) ? 2 : 0), 16'h1 << (v % 16));
-            2: wr(16'h1C04 + (v << 4), 16'h0200 + rnd() % 16'h3E00);
+            2: wr(16'h1C04 + (v << 4), FAST ? 16'h3FFF : 16'h0200 + rnd() % 16'h3E00);
             3: wr(16'h1C00 + (v << 4), rnd() & 16'h7FFF);
             4: wr(16'h1C0A + (v << 4), rnd());
           endcase
@@ -238,6 +254,8 @@ module tb_spu_shared;
             if (errors < 2000) $display("OUT MISMATCH tick=%0d v=%0d ref=%h/%h new=%h/%h", t, v, rl[v][t], rr[v][t], mine_L[v][t], mine_R[v][t]);
           end
         end
+    $display("engine at most %0d ticks behind (limit %0d)", max_lag, (1 << new_dsp.SB) - 1);
+    if (max_lag >= (1 << new_dsp.SB)) begin errors = errors + 1; $display("LAG"); end
     if (r_halt !== 0 || n_halt !== 0) begin errors = errors + 1; $display("HALT ref=%h new=%h", r_halt, n_halt); end
     $display("RESULT intpl=%0d ticks=%0d out_checks=%0d env_checks=%0d errors=%0d max_abs_err=%0d rms_err=%0.2f",
              INTPL, TICKS, checks, env_checks, errors, maxe, checks ? $sqrt(se / (2.0 * checks)) : 0.0);

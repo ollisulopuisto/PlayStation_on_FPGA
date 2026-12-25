@@ -1468,6 +1468,33 @@
       "why": "See T42.",
       "old": "dbg_reg := op;\n\t\t\t\thalt(0x01);\n",
       "new": "\t\t\t\t// T42: coprocessors 0, 1 and 3 (also LWC, SWC) are unusable; the rest is reserved\n\t\t\t\tany{\n\t\t\t\t\t(op<5:2>==0b0100) | (op<5:2>==0b1100) | (op<5:2>==0b1110) : par{\n\t\t\t\t\t\texception(0b00 || op<1:0> || 0x000002C);\n\t\t\t\t\t}\n\t\t\t\t\telse : exception(0x00000028);\n\t\t\t\t}\n\t\t\t\tset_rt(0);\n"
+    },
+    {
+      "id": "T50",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "Room on the chip. The registers of the sound chip that the CPU reads back sit in a block RAM read on the falling clock edge; its address must come straight from a register, so the CPU's address register goes there on its own wire.",
+      "old": "\tinput io_A<16>, io_Din<16>;\n\tinstrin io_get(io_A);\n",
+      "new": "\tinput io_A<16>, io_Din<16>;\n\tinput rd_A<8>; // T50\n\tinstrin io_get(io_A);\n"
+    },
+    {
+      "id": "T50.2",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T50.",
+      "old": "\n\tdsp.CtrlRvb = spuCtrl<7>;\n",
+      "new": "\n\tdsp.rd_A = rd_A; // T50\n\tdsp.CtrlRvb = spuCtrl<7>;\n"
+    },
+    {
+      "id": "T50b",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T50.",
+      "old": "\n\tspu_mem_A = spu.mem_A;\n",
+      "new": "\n\tspu.rd_A = cpu_A<8:1>; // T50\n\tspu_mem_A = spu.mem_A;\n"
     }
   ],
   "options": [

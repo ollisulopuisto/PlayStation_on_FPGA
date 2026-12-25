@@ -16,6 +16,7 @@ module spu_dsp_shared (
     input  wire        io_set,
     input  wire [15:0] io_A, io_Din,
     input  wire        io_get,
+    input  wire [7:0]  rd_A,                      // io_A[8:1] of a read, straight from a register
     output logic [15:0] io_Dout,
     input  wire        CtrlRvb, CtrlIRQ,
     input  wire        run33,
@@ -114,15 +115,14 @@ module spu_dsp_shared (
     wire         pwe    = cpu_pwe || fetch_lwe;
     wire  [7:0]  pwaddr = cpu_pwe ? {cpu_v, cpu_r} : {fetch_lv, R_LOOP};
     wire  [15:0] pwdata = cpu_pwe ? cpu_pdata : fetch_ldata;
-    // pram_eng and the voice state are block RAMs read on the falling edge: their address
-    // depends only on the registers cv and es, and the data is there before the next rising
-    // edge, as with an asynchronous read. pram_cpu stays an MLAB: its address is the CPU bus.
-    (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] pram_cpu [0:255];
+    // The memories here are block RAMs read on the falling edge: their addresses depend only on
+    // registers (cv and es, doing, rp; rd_A is the CPU's address register), and the data is there
+    // before the next rising edge, as with an asynchronous read.
+    (* ramstyle = "M10K, no_rw_check" *) logic [15:0] pram_cpu [0:255];
     (* ramstyle = "M10K, no_rw_check" *) logic [15:0] pram_eng [0:255];
-    // Fetch unit needs start and loop addresses at the same time: one RAM each
-    // (Quartus 25.1 crashes splitting a RAM with two asynchronous read ports).
-    (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] fet_start [0:31];
-    (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] fet_loop  [0:31];
+    // Fetch unit needs start and loop addresses at the same time: one RAM each.
+    (* ramstyle = "M10K, no_rw_check" *) logic [15:0] fet_start [0:31];
+    (* ramstyle = "M10K, no_rw_check" *) logic [15:0] fet_loop  [0:31];
     always @(posedge m_clock) if (pwe) begin
         pram_cpu[pwaddr] <= pwdata; pram_eng[pwaddr] <= pwdata;
         if (pwaddr[2:0] == R_START) fet_start[pwaddr[7:3]] <= pwdata;
@@ -130,19 +130,23 @@ module spu_dsp_shared (
     end
 
     // Envelope readback (clamped EnvelopeVol, 15 bits) written by the engine.
-    logic        env_we;
-    logic [4:0]  env_wv;
+    logic        swe;                  // the engine stores voice cv
+    logic [4:0]  cv;
     logic [14:0] env_wdata;
-    (* ramstyle = "MLAB, no_rw_check" *) logic [14:0] env_rb [0:31];
-    always @(posedge m_clock) if (env_we) env_rb[env_wv] <= env_wdata;
+    (* ramstyle = "M10K, no_rw_check" *) logic [14:0] env_rb [0:31];
+    always @(posedge m_clock) if (swe) env_rb[cv] <= env_wdata;
 
     // Voice flag vectors (several writers; later statements win).
     logic [NV-1:0] bnew, voice_off, isilent, restart, kon_pend, koff_pend;
-    logic [7:0]    kon_stamp [NV], koff_stamp [NV];
+    // The tick of a pending key event. The engine is only a few ticks behind (tb_spu_shared
+    // checks the margin), so the low bits are enough.
+    localparam int SB = 4;
+    logic [SB-1:0] kon_stamp [NV], koff_stamp [NV];
 
-    // CPU readback (RAM reads as continuous assignments)
-    wire [14:0] env_rd = env_rb[cpu_v];
-    wire [15:0] pc_rd  = pram_cpu[{cpu_v, cpu_r}];
+    // CPU readback
+    logic [14:0] env_rd;
+    logic [15:0] pc_rd;
+    always @(negedge m_clock) begin env_rd <= env_rb[rd_A[7:3]]; pc_rd <= pram_cpu[rd_A]; end
     always @* begin
         io_Dout = 16'd0;
         if (io_get) begin
@@ -194,14 +198,10 @@ module spu_dsp_shared (
     // ------------------------------------------------------------------
     // Initialisation sweep for the state RAMs after reset.
     // ------------------------------------------------------------------
-    logic       init_busy;
-    logic [4:0] init_v;
+    logic       init_busy;             // the engine's voice counter cv does the sweep
     always @(posedge m_clock) begin
-        if (p_reset) begin init_busy <= 1'b1; init_v <= '0; end
-        else if (init_busy) begin
-            if (init_v == 5'd23) init_busy <= 1'b0;
-            init_v <= init_v + 5'd1;
-        end
+        if (p_reset) init_busy <= 1'b1;
+        else if (cv == 5'd23) init_busy <= 1'b0;
     end
 
     // ------------------------------------------------------------------
@@ -218,13 +218,11 @@ module spu_dsp_shared (
         logic [3:0]  shift;
     } fstate_t;
     localparam int FW = $bits(fstate_t);
-    (* ramstyle = "MLAB, no_rw_check" *) logic [FW-1:0] fram [0:31];
+    (* ramstyle = "M10K, no_rw_check" *) logic [FW-1:0] fram [0:31];
     // Two-word prefetch ring per voice. Each word carries its block's
     // {silent_tag, filter, shift}; silent_tag marks the 7th word of an
     // end-without-keep block (dsp_ch sets iSilent when that word is requested).
-    (* ramstyle = "MLAB, no_rw_check" *) logic [6:0]  hram [0:63];   // {filter, shift}
-    logic [2*NV-1:0] tagv;                                            // silent tag per slot
-    (* ramstyle = "MLAB, no_rw_check" *) logic [15:0] dram [0:63];
+    (* ramstyle = "M10K, no_rw_check" *) logic [23:0] dram [0:63];    // {silent_tag, filter, shift, word}
     logic        fwe, dwe;
     logic [4:0]  fwv;
     fstate_t     fwdata;
@@ -234,19 +232,19 @@ module spu_dsp_shared (
     logic [2*NV-1:0] cntv;            // words buffered per voice (0..2), 2 bits each
     always @(posedge m_clock) begin
         if (fwe) fram[fwv] <= fwdata;
-        if (dwe) begin dram[{fwv, wp[fwv]}] <= dwdata; hram[{fwv, wp[fwv]}] <= hwdata[6:0]; end
-        if (p_reset) tagv <= '0;
-        else if (dwe) tagv[2*fwv + wp[fwv]] <= hwdata[7];
+        if (dwe) dram[{fwv, wp[fwv]}] <= {hwdata, dwdata};
     end
 
     wire        dv      = doing < 8'd24;
     wire [4:0]  fv      = doing[4:0];
     fstate_t    fs;
-    wire [FW-1:0] fram_rd = fram[fv];
+    logic [FW-1:0] fram_rd;
+    logic [15:0] p_start, p_loop;
+    always @(negedge m_clock) begin
+        fram_rd <= fram[fv]; p_start <= fet_start[fv]; p_loop <= fet_loop[fv];
+    end
     assign fs = fram_rd;
     wire [1:0]  cnt_fv = cntv[2*fv +: 2];
-    wire [15:0] p_start = fet_start[fv];
-    wire [15:0] p_loop  = fet_loop[fv];
     // Held request: latched in the first cycle, kept until ack.
     logic        hold;
     logic        hold_head;
@@ -277,7 +275,7 @@ module spu_dsp_shared (
         fetch_lwe = 1'b0; fetch_lv = fv; fetch_ldata = '0;
         f_set_srcok = 1'b0; f_clr_restart = 1'b0;
         if (init_busy) begin
-            fwe = 1'b1; fwv = init_v; fwdata = '0;
+            fwe = 1'b1; fwv = cv; fwdata = '0;
         end else if (dv && hold && ack) begin
             if (restart[fv] || voice_off[fv]) begin
                 // stale read for a restarted/stopped voice: drop the data
@@ -343,10 +341,8 @@ module spu_dsp_shared (
     } vstate_t;
     localparam int SW = $bits(vstate_t);
     (* ramstyle = "M10K, no_rw_check" *) logic [SW-1:0] sram [0:31];
-    logic    swe;
-    logic [4:0] swv;
-    vstate_t swdata;
-    always @(posedge m_clock) if (swe) sram[swv] <= swdata;
+    vstate_t     w;                    // the voice being processed; 0 during the initial sweep
+    always @(posedge m_clock) if (swe) sram[cv] <= w;
 
     // Shared multipliers (signed 18x18, registered product).
     logic signed [17:0] ma0, mb0, ma1, mb1;
@@ -368,10 +364,8 @@ module spu_dsp_shared (
         E_STORE
     } estate_t;
     estate_t es;
-    logic [4:0]  cv;
     logic [SW-1:0] sram_rd;
     always @(negedge m_clock) sram_rd <= sram[cv];
-    vstate_t     w;
     logic        env_tick;           // tick being processed is an envelope tick
     logic [15:0] ads, sr, voll, volr, pitch;
     logic        volume_pending, volume_apply;
@@ -412,9 +406,11 @@ module spu_dsp_shared (
     wire [1:0]  cnt_cv  = cntv[2*cv +: 2];
 
     // BRR decode inputs
-    wire [6:0]  hfs     = hram[{cv, rp[cv]}];
-    wire [15:0] sdata   = dram[{cv, rp[cv]}];
-    wire        hnext_tag = tagv[2*cv + {4'd0, ~rp[cv]}];
+    logic [6:0]  hfs;
+    logic [15:0] sdata;
+    logic        slot_tag, hnext_tag;  // tag of the slot read now; of the voice's other slot (E_DEC3)
+    always @(negedge m_clock) {slot_tag, hfs, sdata} <= dram[{cv, rp[cv] ^ (es == E_DEC2)}];
+    always @(posedge m_clock) hnext_tag <= dwe && fwv == cv ? hwdata[7] : slot_tag;
     wire [3:0]  nibble  = w.dec_rot == 2'd0 ? sdata[3:0] : w.dec_rot == 2'd1 ? sdata[7:4] :
                           w.dec_rot == 2'd2 ? sdata[11:8] : sdata[15:12];
     wire signed [15:0] now_data = $signed({nibble, 12'h000}) >>> hfs[3:0];
@@ -431,9 +427,11 @@ module spu_dsp_shared (
     assign cap_ch   = cv[1];
     assign cap_data = mp0[25:10];
     wire        owed       = w.tick_done != tick_cnt;
-    wire        kon_due    = kon_pend[cv]  && kon_stamp[cv]  == w.tick_done;
-    wire        koff_due   = koff_pend[cv] && koff_stamp[cv] == w.tick_done;
+    wire        kon_due    = kon_pend[cv]  && kon_stamp[cv]  == w.tick_done[SB-1:0];
+    wire        koff_due   = koff_pend[cv] && koff_stamp[cv] == w.tick_done[SB-1:0];
     wire [23:0] cv_bit     = 24'd1 << cv;
+    assign swe       = init_busy || (es == E_STORE && !volume_pending && !volume_apply);
+    assign env_wdata = env_clamp(w.env_vol);
 
     // Engine-side flag effects for this cycle.
     logic e_clr_kon, e_clr_koff, e_clr_srcok, e_env_on, e_env_off, e_next_tag;
@@ -441,14 +439,11 @@ module spu_dsp_shared (
 
     always @(posedge m_clock) begin
         e_clr_kon <= 1'b0; e_clr_koff <= 1'b0; e_clr_srcok <= 1'b0; e_env_on <= 1'b0; e_env_off <= 1'b0;
-        swe <= 1'b0; env_we <= 1'b0;
         if (p_reset) begin
             es <= E_IDLE; cv <= '0; volume_pending <= 1'b0; volume_apply <= 1'b0; env_tick <= 1'b0;
-            main_L <= '0; main_R <= '0; rvb_add_L <= '0; rvb_add_R <= '0;
+            main_L <= '0; main_R <= '0; rvb_add_L <= '0; rvb_add_R <= '0; w <= '0;
         end else if (init_busy) begin
-            swe <= 1'b1; swv <= init_v; swdata <= '0;
-            env_we <= 1'b1; env_wv <= init_v; env_wdata <= '0;
-            es <= E_LOAD; cv <= '0;
+            es <= E_LOAD; cv <= cv == 5'd23 ? 5'd0 : cv + 5'd1;
         end else begin
             case (es)
             E_IDLE: es <= E_LOAD;
@@ -660,8 +655,6 @@ module spu_dsp_shared (
                     volume_apply <= 1'b0;
                     es <= E_STEP;      // more owed ticks/events for this voice?
                 end else begin
-                    swe <= 1'b1; swv <= cv; swdata <= w;
-                    env_we <= 1'b1; env_wv <= cv; env_wdata <= env_clamp(w.env_vol);
                     cv <= cv == 5'd23 ? 5'd0 : cv + 5'd1;
                     es <= E_LOAD;
                 end
@@ -706,14 +699,14 @@ module spu_dsp_shared (
             for (int v = 0; v < NV; v++) begin
                 if (kof_ev[v]) begin
                     n_bnew[v] = 1'b0;
-                    if (!sw_spuenv_off) begin n_koff[v] = 1'b1; koff_stamp[v] <= tick_cnt; end
+                    if (!sw_spuenv_off) begin n_koff[v] = 1'b1; koff_stamp[v] <= tick_cnt[SB-1:0]; end
                 end
                 if (kon_ev[v]) begin
                     n_bnew[v] = 1'b1;
                     if (!sw_spuenv_off) begin
                         n_voff[v] = 1'b0; n_sil[v] = 1'b0; n_rst[v] = 1'b1;
                         n_cnt[2*v +: 2] = 2'd0; n_rp[v] = 1'b0; n_wp[v] = 1'b0;
-                        n_kon[v] = 1'b1; kon_stamp[v] <= tick_cnt; n_koff[v] = 1'b0;
+                        n_kon[v] = 1'b1; kon_stamp[v] <= tick_cnt[SB-1:0]; n_koff[v] = 1'b0;
                     end
                 end
             end
