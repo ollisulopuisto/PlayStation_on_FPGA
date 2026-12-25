@@ -34,6 +34,7 @@ BENCHES = {
     'stream': ('disc.s', {'STREAM': 6}, 6000000, True, {}),
     'cdcmd': ('cdcmd.s', {}, 20000000, True, {}),
     'gte': ('gte.s', {}, 7000000, False, {}),
+    'pad': ('pad.s', {}, 5200000, False, {'answer': 'in_time'}),
     'video': ('video.s', {}, 11000000, False, {'rates': 'right'}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
@@ -162,7 +163,7 @@ def run(name: str, sim: Path, out: Path) -> bool:
     assemble(source, symbols, work / 'rom.bin')
     args = [sim, '+slot20=%s' % (work / 'rom.bin'), '+outdir=%s' % work, '+cycles=%d' % cycles,
             '+frames_every=100000', '+wr_interval=8', '+endmagic=1', '+dchk=2000000']
-    if source in ('sound.s', 'video.s'):
+    if source in ('sound.s', 'video.s', 'pad.s'):
         args += ['+fast_1sec=2', '+sdram_init=0']
     if name == 'cdda':
         sounds = make_cdda_disc(work / 'disc.img')
@@ -197,6 +198,9 @@ def run(name: str, sim: Path, out: Path) -> bool:
         got['capture'] = check_capture([int(w, 16) for w in (work / 'ram.hex').read_text().split()], ours)
     if name == 'cdda':
         got['cdda'] = check_cdda((work / 'audio_in.raw').read_bytes(), sounds)
+    if name == 'pad':
+        ticks = [int(got['word%d' % i], 16) for i in (1, 2)]
+        got['answer'] = 'in_time' if all(1088 <= n <= 1500 for n in ticks) else '%d_%d_ticks' % tuple(ticks)
     if name == 'video':  # 262.5 and 314 lines on the console
         lines = [int(got['word%d' % i], 16) for i in (1, 2, 3)]
         right = all(low <= n <= low + 6 for n, low in zip(lines, (260, 312, 260)))

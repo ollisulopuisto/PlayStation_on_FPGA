@@ -8,6 +8,8 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   waited for memory, so a game could see only 143 of 263 screen lines pass per
   picture: waiting for a later line never ended, and music played from a timer
   was slow. A candidate for the Gran Turismo stop, not confirmed.
+- The controller answers in real time too, so games that measure its answer
+  with a timer still find it.
 - The disc's second answers no longer get lost. When a game asked for the
   drive's status while the drive was still seeking, pausing or stopping, the
   answer "done" never came, and a game that waits for it waited for ever. Also
