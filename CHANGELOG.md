@@ -4,6 +4,10 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
 ## [v26.12.25.2] - 2026-12-25
 
+- The console's timers run in real time. They stood still whenever the CPU
+  waited for memory, so a game could see only 143 of 263 screen lines pass per
+  picture: waiting for a later line never ended, and music played from a timer
+  was slow. A candidate for the Gran Turismo stop, not confirmed.
 - European games run at 50 Hz. The picture always had 60 Hz, so they ran 20 %
   too fast. The lowest 16 of their 256 lines are still not shown.
 - Timers interrupt when they pass their target, also when they count on instead

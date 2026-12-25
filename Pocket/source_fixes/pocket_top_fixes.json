@@ -2485,6 +2485,15 @@
       "why": "See T46 in VGA_ctrl.sflp.",
       "old": "vga_en_reg := vga.en;",
       "new": "vga.pal = psx.pal; vga_en_reg := vga.en;"
+    },
+    {
+      "id": "T47",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "The root counters ran only when the CPU took a step, so they stood still while it waited for memory: 143 horizontal retraces per picture instead of 263 in a loop that reads I/O registers. A game that waits for a later line waits for ever, and music played from a timer is slow. They now run by the 33.8688 MHz clock, as upstream does for programs started without the BIOS.",
+      "old": "\t\t\tif(cpu.run){\n\t\t\t\tpar(i=0;i<4;i++){\n",
+      "new": "\t\t\tif(run33){ // T47: real time, not CPU steps\n\t\t\t\tpar(i=0;i<4;i++){\n"
     }
   ],
   "options": [
