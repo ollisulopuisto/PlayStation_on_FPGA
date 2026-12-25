@@ -2494,6 +2494,177 @@
       "why": "The root counters ran only when the CPU took a step, so they stood still while it waited for memory: 143 horizontal retraces per picture instead of 263 in a loop that reads I/O registers. A game that waits for a later line waits for ever, and music played from a timer is slow. They now run by the 33.8688 MHz clock, as upstream does for programs started without the BIOS.",
       "old": "\t\t\tif(cpu.run){\n\t\t\t\tpar(i=0;i<4;i++){\n",
       "new": "\t\t\tif(run33){ // T47: real time, not CPU steps\n\t\t\t\tpar(i=0;i<4;i++){\n"
+    },
+    {
+      "id": "T56",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "Second answers wait in their own slot: a command sent meanwhile cancelled that of Pause, Stop and Init, or dropped that of a seek.",
+      "old": "\treg_wr IrqRepeated;\n\n",
+      "new": "\treg_wr IrqRepeated;\n\t// T56: second answers (Pause, Stop, Init, GetID...) wait on their own: a command sent meanwhile does not\n\t// cancel them. They use the timer of Play and seeks, which are over then.\n\tinstrself AddSecond(second_cmd, second_cycle);\n\tsel second_cmd<5>, second_cycle<28>;\n\treg_wr Second<5>, second_due, from_second;\n\n"
+    },
+    {
+      "id": "T56.2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\n\tinstruct AddIrqQueue par{\n",
+      "new": "\n\tinstruct AddSecond par{\n\t\tSecond := second_cmd;\n\t\tgenerate play_interrupt_wait.do(second_cycle, 0b1);\n\t}\n\n\tinstruct AddIrqQueue par{\n"
+    },
+    {
+      "id": "T56.3",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t}\n\t\tstate st2 if(run33){\n\t\t\tint_wait_count--;\n",
+      "new": "\t\t}\n\t\tstate st2 if(run33 & ^cdrInterrupt.do & ^(cdrPlayInterrupt.do & (Second!=0))){ // T56\n\t\t\tint_wait_count--;\n"
+    },
+    {
+      "id": "T56.4",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\tIrq_ := Irq;\n",
+      "new": "\t\t\tif(second_due) Irq_ := 0x01 || 0b000 || Second; else Irq_ := Irq; // T56\n\t\t\tfrom_second := second_due;\n"
+    },
+    {
+      "id": "T56.5",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tgenerate interrupt_wait.do(0x0000100, 0b1);\n",
+      "new": "\t\t\t\t\tif(second_due) generate play_interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\t\telse           generate interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\t\tsecond_due := 0b0;\n"
+    },
+    {
+      "id": "T56.6",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\tIrq := 0x0000;\n",
+      "new": "\t\t\tif(second_due) Second := 0;\n\t\t\telse           Irq := 0x0000;\n\t\t\tsecond_due := 0b0;\n"
+    },
+    {
+      "id": "T56.7",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\t\tAddIrqQueue(0x0107, 0x1AEAA00 >> 4);\n",
+      "new": "\t\t\t\t\t\tAddSecond(7, 0x1AEAA00 >> 4);\n"
+    },
+    {
+      "id": "T56.8",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x0108, delay);\n",
+      "new": "\t\t\t\t\tAddSecond(8, delay);\n"
+    },
+    {
+      "id": "T56.9",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x0109 /*CdlPause*/, 0x014AC00 >> 6);\n",
+      "new": "\t\t\t\t\tAddSecond(9, 0x014AC00 >> 6);\n"
+    },
+    {
+      "id": "T56.10",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x010A /*CdlInit*/, 0x0295800 >> 6);\n",
+      "new": "\t\t\t\t\tAddSecond(10, 0x0295800 >> 6);\n"
+    },
+    {
+      "id": "T56.11",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x0112/*CdlReadT*/, 0x1F39200 >> 4);\n",
+      "new": "\t\t\t\t\tAddSecond(18, 0x1F39200 >> 4);\n"
+    },
+    {
+      "id": "T56.12",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tStatP := stat_7 || 0b10 || StatP<4:0>; // STATUS_PLAY | STATUS_READ | STATUS_SEEK\n\n",
+      "new": "\t\t\t\t\tStatP := stat_7 || 0b10 || StatP<4:0>; // STATUS_PLAY | STATUS_READ | STATUS_SEEK\n\t\t\t\t\tSecond := 0; // T56\n\n"
+    },
+    {
+      "id": "T56.13",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x011A/*CdlID*/, 0x0005000);\n",
+      "new": "\t\t\t\t\tAddSecond(26, 0x0005000);\n"
+    },
+    {
+      "id": "T56.14",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x011E /*30+0x100*/, 0x1361400 >> 6);\n",
+      "new": "\t\t\t\t\tAddSecond(30, 0x1361400 >> 6);\n"
+    },
+    {
+      "id": "T56.15",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\tPlay := 0b1;\n\t\t\tgenerate play_interrupt_wait.do(0x0000800, 0b1);\n",
+      "new": "\t\t\tPlay := 0b1;\n\t\t\tSecond := 0; // T56\n\t\t\tgenerate play_interrupt_wait.do(0x0000800, 0b1);\n"
+    },
+    {
+      "id": "T56.16",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\tReading := 0b1;\n\t\t\tsel stat<8>;\n",
+      "new": "\t\t\tReading := 0b1;\n\t\t\tSecond := 0; // T56\n\t\t\tsel stat<8>;\n"
+    },
+    {
+      "id": "T56.17",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\tParamC := 0;\n",
+      "new": "\t\t\tif(^from_second) ParamC := 0; // the next command's are being written\n\t\t\tif(from_second & Play) generate play_interrupt_wait.do(0x0000100, 0b1);\n"
+    },
+    {
+      "id": "T56.18",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\t\t}\n\t\t\t\tReadTrack.do | cdrReadInterrupt.do : bg_play();\n",
+      "new": "\t\t\t\t}\n\t\t\t\t(Second!=0) & (Stat!=0) : par{ // T56\n\t\t\t\t\tgenerate play_interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\tSecond!=0 : par{\n\t\t\t\t\tsecond_due := 0b1;\n\t\t\t\t\tgenerate cdrInterrupt.do();\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\tReading : finish; // T56: ReadN or ReadS during a seek, which is not answered then\n\t\t\t\tReadTrack.do | cdrReadInterrupt.do : bg_play();\n"
+    },
+    {
+      "id": "T56.19",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T56.",
+      "old": "\t\t\tif(Irq==0x0000){\n\t\t\t\tStat := 2;//Complete;\n\t\t\t\tif((0x02 & Reg2)!=0){\n\t\t\t\t\t//IREG |= 0x0004;\n\t\t\t\t\tinterrupt_out();\n\t\t\t\t}\n\t\t\t}\n",
+      "new": "\t\t\tStat := 2;//Complete; T56: also when a command waits, which is answered after this\n\t\t\tif((0x02 & Reg2)!=0) interrupt_out();\n"
     }
   ],
   "options": [

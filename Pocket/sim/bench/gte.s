@@ -6,7 +6,7 @@
 	.set noat
 	.text
 	.equ  ROUNDS, 32
-	.equ  WORDS, 40              # results of a round
+	.equ  WORDS, 45              # results of a round
 	lui   $16, 0x1F80
 	lui   $17, 0x8000
 	bal   1f
@@ -171,6 +171,29 @@ main:	lui   $20, 0x8001            # the exception handler
 	gap   \wait
 	sw    $9, 124($19)
 	sw    $10, 128($19)
+	lwc2  $15, 0($18)            # points pushed in front of a branch and in its delay slot
+	b     5f
+	lwc2  $15, 4($18)
+5:	nop
+	nop
+	gap   \wait
+	out   \wait, 13, 40
+	out   \wait, 14, 41
+	lw    $9, 8($18)
+	nop
+	mtc2  $9, $15
+	b     5f
+	nop
+5:	gap   \wait
+	out   \wait, 12, 42
+	out   \wait, 14, 43
+	b     5f
+	.word 0x48C9A000             # ctc2 $9, $20: colour used from here on
+5:	gap   \wait
+	.word 0x484AA000             # cfc2 $10, $20
+	nop
+	gap   \wait
+	sw    $10, 176($19)
 	cmd   \wait, 0x4B08041B      # NCCS
 	out   \wait, 22, 33
 	cmd   \wait, 0x4B90003D      # GPF
@@ -206,6 +229,7 @@ main:	lui   $20, 0x8001            # the exception handler
 	mtc2  $0, $18
 	mtc2  $0, $19
 	mtc2  $0, $8
+	.word 0x48C0A000             # ctc2 $0, $20
 	.endm
 
 	start                        # with pauses

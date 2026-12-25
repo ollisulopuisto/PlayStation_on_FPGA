@@ -8,6 +8,10 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   waited for memory, so a game could see only 143 of 263 screen lines pass per
   picture: waiting for a later line never ended, and music played from a timer
   was slow. A candidate for the Gran Turismo stop, not confirmed.
+- The disc's second answers no longer get lost. When a game asked for the
+  drive's status while the drive was still seeking, pausing or stopping, the
+  answer "done" never came, and a game that waits for it waited for ever. Also
+  a candidate for the Gran Turismo stop, not confirmed.
 - European games run at 50 Hz. The picture always had 60 Hz, so they ran 20 %
   too fast. The lowest 16 of their 256 lines are still not shown.
 - Timers interrupt when they pass their target, also when they count on instead

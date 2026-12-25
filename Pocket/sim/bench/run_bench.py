@@ -32,6 +32,7 @@ BENCHES = {
     'xa': ('sound.s', {'XA': 1}, 7000000, True, {'word1': '00151719', 'xa': 'exact', 'capture': 'exact'}),
     'cdda': ('disc.s', {'LEADOUT_S': 2}, 9000000, True, {'cdda': 'exact'}),
     'stream': ('disc.s', {'STREAM': 6}, 6000000, True, {}),
+    'cdcmd': ('cdcmd.s', {}, 20000000, True, {}),
     'gte': ('gte.s', {}, 7000000, False, {}),
     'video': ('video.s', {}, 11000000, False, {'rates': 'right'}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
@@ -102,6 +103,19 @@ def make_cdda_disc(path: Path) -> list:
     return [b''.join(audio[:3]), b''.join(audio[2:])]
 
 
+def make_command_disc(path: Path) -> None:
+    """64 sectors, data that begins with the number of its frame in the second; 20 to 39: XA audio, file 1, channel 1."""
+    rnd, image = random.Random(4), bytearray()
+    for n in range(64):
+        t = n + 150
+        head = bytes((v // 10 << 4) | v % 10 for v in (t // 4500, t // 75 % 60, t % 75))
+        audio = 20 <= n < 40
+        sub = bytes((1, 1, 0x64 if audio else 8, XA_CODING if audio else 0))
+        body = xa_ref.sector(rnd, XA_CODING, True)[1] + bytes(24) if audio else bytes([n]) + rnd.randbytes(2047) + bytes(280)
+        image += b'\0' + b'\xff' * 10 + b'\0' + head + b'\2' + sub * 2 + body
+    path.write_bytes(image)
+
+
 def check_cdda(raw: bytes, sounds: list) -> str:
     """Each sound must appear whole and unbroken, in this order."""
     got, pos = list(struct.iter_unpack('<ii', raw[:len(raw) // 8 * 8])), 0
@@ -156,6 +170,9 @@ def run(name: str, sim: Path, out: Path) -> bool:
     elif name == 'xa':
         ours = make_xa_disc(work / 'disc.img')
         args += ['+slot40=%s' % (work / 'disc.img'), '+audio=1']
+    elif name == 'cdcmd':
+        make_command_disc(work / 'disc.img')
+        args += ['+slot40=%s' % (work / 'disc.img'), '+fast_1sec=2', '+sdram_init=0']
     elif name == 'stream':
         want = {'word2': '%08x' % make_disc(work / 'disc.img', symbols['STREAM'])}
         # 2 ms before each 4 KB block, as from an SD card
@@ -167,8 +184,9 @@ def run(name: str, sim: Path, out: Path) -> bool:
     (work / 'run.log').write_text(log)
     result = re.search(r'^RESULT .*', log, re.M)
     if not result:
-        halt = re.search(r'^HALT .*', log, re.M)
-        print('FAIL %s: %s' % (name, halt.group() if halt else 'hangs, or needs more than %d clocks' % cycles))
+        halt, step = re.search(r'^HALT .*', log, re.M), re.search(r' step=(\d+)', log)
+        print('FAIL %s: step %s, %s' % (name, step.group(1) if step else '?',
+                                        halt.group() if halt else 'hangs, or needs more than %d clocks' % cycles))
         return False
     line = result.group()
     got = dict(re.findall(r'(\w+)=(\w+)', line))

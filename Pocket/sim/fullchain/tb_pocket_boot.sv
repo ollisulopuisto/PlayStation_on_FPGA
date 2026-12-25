@@ -506,9 +506,10 @@ module tb_pocket_boot;
     end
 
     task automatic finish_report();
-        $display("END cycles=%0d t=%0t frames=%0d pc=%h runaway_cycle=%0d collisions=%0d rw_both=%0d sdram_mismatch=%0d dropped=%0d stray=%b ldf_ovf=%b sdram_model_errors=%0d acts=%0d refs=%0d loads=%0d kernel_ok=%0d bios_mode=%0d",
+        $display("END cycles=%0d t=%0t frames=%0d pc=%h runaway_cycle=%0d collisions=%0d rw_both=%0d sdram_mismatch=%0d dropped=%0d stray=%b ldf_ovf=%b sdram_model_errors=%0d acts=%0d refs=%0d loads=%0d kernel_ok=%0d bios_mode=%0d step=%0d",
                  cyc, $time, frames, dut.CU.psx.pc_out, runaway_cycle, collisions, rw_boths, sb_mismatch,
-                 dut.sdram_dropped, dut.sdram_stray, dut.ldf_ovf_74, sdram_errors, acts, refs, loads, kernel_seen, bios_seen);
+                 dut.sdram_dropped, dut.sdram_stray, dut.ldf_ovf_74, sdram_errors, acts, refs, loads, kernel_seen, bios_seen,
+                 ref_mem[25'h800]); // the bench programs keep their step number at 0x80001000
     endtask
 
     initial begin
