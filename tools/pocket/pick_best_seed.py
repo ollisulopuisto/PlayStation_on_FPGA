@@ -8,7 +8,8 @@ A subdirectory competes when it has:
   - seed.txt              (one integer, the fitter seed)
   - ap_core.sta.summary   (parsed with check_sta's tolerant setup parser)
   - ap_core.rbf           (the bitstream to package)
-and a parseable, non-negative worst setup slack.
+and a parseable, non-negative worst setup slack without any other violation (hold,
+recovery, removal, pulse width).
 
 Prints "best_seed=<n>", "best_dir=<path>" and "best_slack=<ns>" and, when
 GITHUB_OUTPUT is set, appends the same keys there. Exit codes:
@@ -23,7 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_sta import setup_slacks  # noqa: E402
+from check_sta import other_violations, setup_slacks  # noqa: E402
 
 
 def candidates(fits: Path) -> list[tuple[float, int, Path]]:
@@ -45,8 +46,9 @@ def candidates(fits: Path) -> list[tuple[float, int, Path]]:
             print(f"seed {seed}: no setup slack parsed, not eligible", file=sys.stderr)
             continue
         worst = min(value for _, value in slacks)
-        print(f"seed {seed}: worst setup slack {worst:+.3f} ns", file=sys.stderr)
-        if worst >= 0:
+        violations = other_violations(summary)
+        print(f"seed {seed}: worst setup slack {worst:+.3f} ns, {len(violations)} other violation(s)", file=sys.stderr)
+        if worst >= 0 and not violations:
             out.append((worst, seed, d))
     return out
 
