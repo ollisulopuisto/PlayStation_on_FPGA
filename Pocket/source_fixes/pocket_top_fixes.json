@@ -1495,6 +1495,222 @@
       "why": "See T50.",
       "old": "\n\tspu_mem_A = spu.mem_A;\n",
       "new": "\n\tspu.rd_A = cpu_A<8:1>; // T50\n\tspu_mem_A = spu.mem_A;\n"
+    },
+    {
+      "id": "T51",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Room on the chip. The I/O registers that only the CPU writes (DMA address, block and control registers, interrupt mask, DMA priority and so on) are read back from one block RAM (Pocket/rtl/io_shadow.sv) instead of a 20-way 32-bit multiplexer, and registers and bits that nothing else uses are gone. The start bits of the DMA channels, which the DMA clears, stay registers.",
+      "old": "%i \"xa_audio.h\"\n%i \"PAD_controller.h\"\n",
+      "new": "%i \"xa_audio.h\"\n%i \"io_shadow.h\"\n%i \"PAD_controller.h\"\n"
+    },
+    {
+      "id": "T51.2",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\treg cpu_A<32>, cpu_Dout<32>, cpu_Word<3>;\n",
+      "new": "\treg cpu_A<32>, cpu_Word<3>;\n\treg_wr cpu_Dout<32>; // T51: 0 after a reset\n"
+    },
+    {
+      "id": "T51.3",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\treg_wr spuDmaWait<32>, CommonDelay<20>;\n\treg_wr ramSize<16>;\n\n\treg_wr IREG<16>, IMASK<16>, DmaDPCR<32>, DmaDICR<32>;\n\treg_wr DmaMADR_0<32>, DmaBCR_0<32>, DmaCHCR_0<32>;\n\treg_wr DmaMADR_1<32>, DmaBCR_1<32>, DmaCHCR_1<32>;\n\treg_wr DmaMADR_2<32>, DmaBCR_2<32>, DmaCHCR_2<32>;\n\treg_wr DmaMADR_3<32>, DmaBCR_3<32>, DmaCHCR_3<32>;\n\treg_wr DmaMADR_4<32>, DmaBCR_4<32>, DmaCHCR_4<32>;\n\treg_wr DmaMADR_6<32>, DmaBCR_6<32>, DmaCHCR_6<32>;\n",
+      "new": "\tio_shadow iosh; // T51: readback of the registers that only the CPU writes\n\treg_wr chcr_0, chcr_1, chcr_2, chcr_3, chcr_4, chcr_6; // the DMA channels' start bits\n\treg_wr chcr_3a, chcr_3b, chcr_4_in;\n\n\treg_wr IREG<16>, IMASK<16>, DmaDPCR<32>, DmaDICR<32>;\n\treg_wr DmaMADR_0<32>, DmaBCR_0<32>;\n\treg_wr DmaMADR_1<32>, DmaBCR_1<32>;\n\treg_wr DmaMADR_2<32>, DmaBCR_2<32>;\n\treg_wr DmaMADR_3<32>, DmaBCR_3<32>;\n\treg_wr DmaMADR_4<32>, DmaBCR_4<32>;\n\treg_wr DmaMADR_6<32>, DmaBCR_6<32>;\n"
+    },
+    {
+      "id": "T51.4",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\n\tpar(i=0; i<4; i++){\n",
+      "new": "\n\t// T51: what the CPU reads back at 0x1F801000-0x1F8010FF\n\tsel iosh_on, iosh_kept, iosh_Din<32>;\n\tiosh.A = cpu_A<7:2>;\n\tiosh_kept = (cpu_A<7:2>==0b000101) | (cpu_A<7:2>==0b001000) | (cpu_A<7:2>==0b011000) | (cpu_A<7:2>==0b011101) |\n\t\t(cpu_A<7> & (cpu_A<6:4>!=0b101) & (cpu_A<6:4>!=0b111) & (cpu_A<3:2>!=0b11)) | (cpu_A<7:2>==0b111100);\n\tany{\n\t\t(cpu_A<7:2>==0b011000) | (cpu_A<7:2>==0b011101) : iosh_Din = 0x0000 || cpu_Dout<15:0>;\n\t\tcpu_A<7:2>==0b001000 : iosh_Din = 0x000 || cpu_Dout<19:0>;\n\t\tcpu_A<7> & (cpu_A<3:2>==0b10) : iosh_Din = cpu_Dout<31:25> || 0b0 || cpu_Dout<23:0>; // chcr_n\n\t\telse : iosh_Din = cpu_Dout;\n\t}\n\tiosh.Din = iosh_Din;\n\tif(cpu_write.do & ^gpu_hold & map_io & (cpu_A<15:8>==0x10) & (cpu_A<1:0>==0b00) & iosh_kept) iosh.wr();\n\tany{\n\t\tcpu_A<7:2>==0b100010 : iosh_on = chcr_0;\n\t\tcpu_A<7:2>==0b100110 : iosh_on = chcr_1;\n\t\tcpu_A<7:2>==0b101010 : iosh_on = chcr_2;\n\t\tcpu_A<7:2>==0b101110 : iosh_on = chcr_3;\n\t\tcpu_A<7:2>==0b110010 : iosh_on = chcr_4;\n\t\tcpu_A<7:2>==0b111010 : iosh_on = chcr_6;\n\t\telse : iosh_on = 0b0;\n\t}\n\n\tpar(i=0; i<4; i++){\n"
+    },
+    {
+      "id": "T51.5",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_2 &= ^0x01000000;\n",
+      "new": "\t\tchcr_2 := 0b0;\n"
+    },
+    {
+      "id": "T51.6",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\tdma_CDR.DmaCHCR_3 = DmaCHCR_3;\n",
+      "new": "\tany{\n\t\tchcr_3 & chcr_3a : dma_CDR.DmaCHCR_3 = 0x11000000;\n\t\tchcr_3 & chcr_3b : dma_CDR.DmaCHCR_3 = 0x11400100;\n\t\telse : dma_CDR.DmaCHCR_3 = 0;\n\t}\n"
+    },
+    {
+      "id": "T51.7",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tif(DmaCHCR_3<24>){\n\t\t\tDmaCHCR_3 &= ^0x01000000;\n",
+      "new": "\t\tif(chcr_3){\n\t\t\tchcr_3 := 0b0;\n"
+    },
+    {
+      "id": "T51.8",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\tdma_SPU.to_ram = ^DmaCHCR_4<0>; // T29\n",
+      "new": "\tdma_SPU.to_ram = ^chcr_4_in; // T29\n"
+    },
+    {
+      "id": "T51.9",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_4 &= ^0x01000000;\n",
+      "new": "\t\tchcr_4 := 0b0;\n"
+    },
+    {
+      "id": "T51.10",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_6 &= ^0x01000000;\n",
+      "new": "\t\tchcr_6 := 0b0;\n"
+    },
+    {
+      "id": "T51.11",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\tinstruct mdec.mdec0_interrupt par{\n\t\tDmaCHCR_0 &= ^0x01000000;\n",
+      "new": "\tinstruct mdec.mdec0_interrupt par{\n\t\tchcr_0 := 0b0;\n"
+    },
+    {
+      "id": "T51.12",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "/*\n\t\tDmaCHCR_0 &= ^0x01000000;\n",
+      "new": "/*\n\t\tchcr_0 := 0b0;\n"
+    },
+    {
+      "id": "T51.13",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\n\t\tDmaCHCR_1 &= ^0x01000000;\n\t\tif(DmaDICR<17>){\n",
+      "new": "\n\t\tchcr_1 := 0b0;\n\t\tif(DmaDICR<17>){\n"
+    },
+    {
+      "id": "T51.14",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\tDmaCHCR_0 &= ^0x01000000;\n\t\tDmaCHCR_1 &= ^0x01000000;\n",
+      "new": "\t\tchcr_0 := 0b0;\n\t\tchcr_1 := 0b0;\n"
+    },
+    {
+      "id": "T51.15",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tcpu_A<15:0>==0x1014 : io_reg := spuDmaWait;\n\t\t\t\t\t\tcpu_A<15:0>==0x1020 : io_reg := 0x000 || CommonDelay;\n",
+      "new": "\t\t\t\t\t\t(cpu_A<15:8>==0x10) & (cpu_A<1:0>==0b00) : // T51 (0 where nothing is kept)\n\t\t\t\t\t\t\tio_reg := iosh.Dout | (0b0000000 || iosh_on || 24#0b0);\n"
+    },
+    {
+      "id": "T51.16",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tcpu_A<15:0>==0x1060 : io_reg := 0x0000 || ramSize;\n\t\t\t\t\t\tcpu_A<15:0>==0x1070 : io_reg := 0x0000 || IREG;\n\t\t\t\t\t\tcpu_A<15:0>==0x1074 : io_reg := 0x0000 || IMASK;\n\t\t\t\t\t\tcpu_A<15:0>==0x1080 : io_reg := DmaMADR_0; // DMAC`l0(MDECin)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x1084 : io_reg := DmaBCR_0;  // DMAC`l0(MDECin)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x1088 : io_reg := DmaCHCR_0; // DMAC`l0(MDECin)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x1090 : io_reg := DmaMADR_1; // DMAC`l1(MDECout)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x1094 : io_reg := DmaBCR_1;  // DMAC`l1(MDECout)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x1098 : io_reg := DmaCHCR_1; // DMAC`l1(MDECout)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10A0 : io_reg := DmaMADR_2; // DMAC`l2(GPU)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10A4 : io_reg := DmaBCR_2;  // DMAC`l2(GPU)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10A8 : io_reg := DmaCHCR_2; // DMAC`l2(GPU)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10B0 : io_reg := DmaMADR_3; // DMAC`l3(CD)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10B4 : io_reg := DmaBCR_3;  // DMAC`l3(CD)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10B8 : io_reg := DmaCHCR_3; // DMAC`l3(CD)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10C0 : io_reg := DmaMADR_4; // DMAC`l4(SPU)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10C4 : io_reg := DmaBCR_4;  // DMAC`l4(SPU)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10C8 : io_reg := DmaCHCR_4; // DMAC`l4(SPU)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10E0 : io_reg := DmaMADR_6; // DMAC`l6(OTC)AhX\n\t\t\t\t\t\tcpu_A<15:0>==0x10E4 : io_reg := DmaBCR_6;  // DMAC`l6(OTC)ubNJEg\n\t\t\t\t\t\tcpu_A<15:0>==0x10E8 : io_reg := DmaCHCR_6; // DMAC`l6(OTC)`lRg[\n\t\t\t\t\t\tcpu_A<15:0>==0x10F0 : io_reg := DmaDPCR;\n",
+      "new": "\t\t\t\t\t\tcpu_A<15:0>==0x1070 : io_reg := 0x0000 || IREG;\n"
+    },
+    {
+      "id": "T51.17",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\tcpu_A<15:0>==0x1014 : spuDmaWait := cpu_Dout;\n\t\t\t\t\tcpu_A<15:0>==0x1018 : ;\n\t\t\t\t\tcpu_A<15:0>==0x101C : ;\n\t\t\t\t\tcpu_A<15:0>==0x1020 : CommonDelay := cpu_Dout<19:0>;\n",
+      "new": "\t\t\t\t\tcpu_A<15:0>==0x1014 : ; // T51\n\t\t\t\t\tcpu_A<15:0>==0x1018 : ;\n\t\t\t\t\tcpu_A<15:0>==0x101C : ;\n\t\t\t\t\tcpu_A<15:0>==0x1020 : ; // T51\n"
+    },
+    {
+      "id": "T51.18",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\tcpu_A<15:0>==0x1060 : ramSize := cpu_Dout<15:0>;\n",
+      "new": "\t\t\t\t\tcpu_A<15:0>==0x1060 : ; // T51\n"
+    },
+    {
+      "id": "T51.19",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_0 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_0 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T51.20",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_1 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_1 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T51.21",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_2 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_2 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T51.22",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_3 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_3 := cpu_Dout<24>; chcr_3a := cpu_Dout==0x11000000; chcr_3b := cpu_Dout==0x11400100;\n"
+    },
+    {
+      "id": "T51.23",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_4 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_4 := cpu_Dout<24>; chcr_4_in := cpu_Dout<0>;\n"
+    },
+    {
+      "id": "T51.24",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T51.",
+      "old": "\t\t\t\t\t\tDmaCHCR_6 := cpu_Dout;\n",
+      "new": "\t\t\t\t\t\tchcr_6 := cpu_Dout<24>;\n"
     }
   ],
   "options": [
@@ -2079,6 +2295,10 @@
     {
       "file": "sfl/xa_audio.h",
       "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput pcm;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, empty, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
+    },
+    {
+      "file": "sfl/io_shadow.h",
+      "content": "// Interface of Pocket/rtl/io_shadow.sv\ndeclare io_shadow\n{\n\tinput A<6>, Din<32>;\n\tinstrin wr;\n\toutput Dout<32>;\n}\n"
     }
   ],
   "copied_inputs": [
