@@ -200,6 +200,59 @@
 	andi  $10, $10, 0x40
 23:	bnez  $10, 23b
 	nop
+	step 13                   # DMA without the master interrupt enable: flag, no interrupt
+	sw    $0, 0x1070($16)
+	lui   $9, 0x7F40          # clear all flags; channel 6 on, master off
+	sw    $9, 0x10F4($16)
+	.macro otc
+	li    $9, 0x2100
+	sw    $9, 0x10E0($16)
+	li    $9, 16
+	sw    $9, 0x10E4($16)
+	lui   $9, 0x1100
+	ori   $9, $9, 2
+	sw    $9, 0x10E8($16)
+	lui   $11, 0x0100
+15:	lw    $10, 0x10E8($16)
+	nop
+	and   $10, $10, $11
+	bnez  $10, 15b
+	nop
+	.endm
+	otc
+	lw    $10, 0x10F4($16)
+	lui   $11, 0x4040
+16:	bne   $10, $11, 16b
+	lw    $10, 0x1070($16)
+	nop
+	andi  $10, $10, 8
+17:	bnez  $10, 17b
+	nop
+	step 14                   # with it: interrupt, and the summary bit 31 until the flag is cleared
+	lui   $9, 0x7FC0
+	sw    $9, 0x10F4($16)
+	otc
+	lw    $10, 0x10F4($16)
+	lui   $11, 0xC0C0
+18:	bne   $10, $11, 18b
+	lw    $10, 0x1070($16)
+	nop
+	andi  $10, $10, 8
+19:	beqz  $10, 19b
+	nop
+	lui   $9, 0x40C0
+	sw    $9, 0x10F4($16)
+	lw    $10, 0x10F4($16)
+	lui   $11, 0x00C0
+20:	bne   $10, $11, 20b
+	nop
+	step 15                   # MDEC after a reset: output empty, nothing to do
+	lui   $9, 0x8000
+	sw    $9, 0x1824($16)
+	lw    $10, 0x1824($16)
+	lui   $11, 0x8004
+21:	bne   $10, $11, 21b
+	nop
 	lui   $8, 0x600D
 	ori   $8, $8, 0x600D
 	sw    $8, 0x1FFC($17)

@@ -7,6 +7,14 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 - Timers interrupt when they pass their target, also when they count on instead
   of starting again there. Before, the interrupt came only at the overflow:
   too late, or 65,536 counts later than asked for.
+- DMA interrupts follow the console's rules: none while the master switch is
+  off, one when a finished channel's flag appears, and the summary bit that
+  handlers read is right.
+- An interrupt can no longer be lost when the CPU clears another one in the
+  same clock.
+- DMA starts by the start bits, not only for a few exact control values.
+- The video decoder reports itself empty after a reset, as the console does.
+  It still decodes nothing.
 - Not tried on a Pocket yet.
 
 ## [v26.12.25.1] - 2026-12-25
