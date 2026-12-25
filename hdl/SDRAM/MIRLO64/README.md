@@ -1,6 +1,6 @@
 # SDRAM controller and PHY (imported from MIRLO64)
 
-Files copied unchanged from MIRLO64 (`/Users/dst/Documents/koodi/MIRLO64`):
+Files copied unchanged from MIRLO64 (https://github.com/ollisulopuisto/MIRLO64):
 
 | File | Source | SHA-256 |
 |------|--------|---------|
