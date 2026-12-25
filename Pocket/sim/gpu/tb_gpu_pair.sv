@@ -156,7 +156,7 @@ module tb_gpu_pair;
   // What each side did, in order. The texture page bits of the status are compared between commands only:
   // a polygon sets them, and nothing reads them while its words arrive.
   localparam int EV = 1 << 22;
-  logic [47:0] q [2][EV]; int nq [2]; int errors = 0, views = 0, writes = 0, clocks = 0;
+  logic [47:0] q [2][EV]; int nq [2]; int errors = 0, views = 0, writes = 0, clocks = 0, limit;
   function automatic void ev(int k, logic [47:0] v); q[k][nq[k] % EV] = v; nq[k]++; endfunction
   logic [255:0] a [2];
   always_comb for (int k = 0; k < 2; k++)
@@ -184,7 +184,12 @@ module tb_gpu_pair;
       put(1, 0); put(0, 32'hE3000000); put(0, 32'hE4000000 | 479 << 10 | 1023); put(1, 32'h08000001 + rnd(4)); put(4, rnd(3) == 0 ? rnd(8) : 0);
       for (int i = 0; i < CMDS; i++) command();
       #1 reset = 0;
-      while (!(dn[0] && dn[1])) @(posedge clk);
+      limit = clocks + 20000 * CMDS;
+      while (!(dn[0] && dn[1]) && clocks < limit) @(posedge clk);
+      if (!(dn[0] && dn[1])) begin   // the reference hangs too, e.g. on a line to x 1023 drawn in steps of two
+        $display("run %0d stuck at op %0d and %0d: %h %h %h %h", run, s[0].i.pc, s[1].i.pc, ops[s[0].i.pc-3], ops[s[0].i.pc-2], ops[s[0].i.pc-1], ops[s[0].i.pc]);
+        if (s[0].i.pc != s[1].i.pc) errors++;
+      end
       if (halt[0] != 0) $display("run %0d halted: %h at op %0d", run, halt[0], s[0].i.pc);
       for (int i = 0; i < 524288; i++) if (s[0].i.vram[i] !== s[1].i.vram[i]) begin errors++; if (errors < 5) $display("video memory %h differs", i); end
       if (nq[0] != nq[1]) begin errors++; $display("run %0d: %0d events, %0d expected", run, nq[1], nq[0]); end
