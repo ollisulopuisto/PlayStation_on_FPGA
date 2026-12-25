@@ -2,6 +2,29 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## Not released yet (branch perf/compat)
+
+- Timers interrupt when they pass their target, also when they count on instead
+  of starting again there. Before, the interrupt came only at the overflow:
+  too late, or 65,536 counts later than asked for.
+- DMA interrupts follow the console's rules: none while the master switch is
+  off, one when a finished channel's flag appears, and the summary bit that
+  handlers read is right.
+- An interrupt can no longer be lost when the CPU clears another one in the
+  same clock.
+- DMA starts by the start bits, not only for a few exact control values.
+- The video decoder reports itself empty after a reset, as the console does.
+  It still decodes nothing.
+- New build option gte-shared: a 3D unit with one shared set of multipliers
+  that gives the console's result in all 1,100 recorded cases (496 before).
+  Its size on the chip is an estimate until a build has run: 700-1,200 ALMs
+  and about 4 multiplier blocks instead of 5,078 and 47. The usual commands of
+  a triangle take the same time as before, coloured light up to 13 clocks more;
+  all are within one clock of the console's time or faster.
+- New bench gte: the CPU and the 3D unit together from the instruction cache,
+  with timer interrupts.
+- Not tried on a Pocket yet.
+
 ## [v26.12.25.1] - 2026-12-25
 
 - Two commands of the 3D unit that games use for coloured light and fog, CDP
@@ -26,6 +49,8 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 - Pausing the disc no longer raises a sound interrupt that nobody asked for.
 - Builds with hold or pulse-width violations are no longer packaged. Pull
   requests run lint and all regressions; build actions are pinned.
+- All 8 seeds fit (18,205-18,271 of 18,480 ALMs) and meet timing; the packaged
+  one has +1.59 ns setup and +0.06 ns hold.
 - Not tried on a Pocket yet.
 
 ## [v26.12.24.4] - 2026-12-24

@@ -450,7 +450,7 @@
       "class": "B",
       "why": "See T19.",
       "old": "\t\t\t\tif(mode<4>){ // RcIrqOnTarget\n",
-      "new": "\t\t\t\tif(mode<4> | (mode<5> & ^mode<3>)){ // RcIrqOnTarget; T19: or on overflow\n"
+      "new": "\t\t\t\tif((mode<4> & mode<3>) | (mode<5> & ^mode<3>)){ // T19, T45: at the reset at the target, or on overflow\n"
     },
     {
       "id": "T20",
@@ -1470,6 +1470,204 @@
       "new": "\t\t\t\t// T42: coprocessors 0, 1 and 3 (also LWC, SWC) are unusable; the rest is reserved\n\t\t\t\tany{\n\t\t\t\t\t(op<5:2>==0b0100) | (op<5:2>==0b1100) | (op<5:2>==0b1110) : par{\n\t\t\t\t\t\texception(0b00 || op<1:0> || 0x000002C);\n\t\t\t\t\t}\n\t\t\t\t\telse : exception(0x00000028);\n\t\t\t\t}\n\t\t\t\tset_rt(0);\n"
     },
     {
+      "id": "T44",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Interrupt and DMA interrupt flags have one writer each, DICR bits 23 and 31 work as on the console, DMA starts by its start bits instead of one exact control value, an idle MDEC reports an empty output.",
+      "old": "\tinstruct spu.interrupt_out par{ // T26\n\t\tIREG |= 0x0200;\n",
+      "new": "\tinstruct spu.interrupt_out par{ // T26\n\t\tirq(0x0200);\n"
+    },
+    {
+      "id": "T44.2",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\n\tpar(i=0; i<4; i++){\n",
+      "new": "\n\t// T44: one writer each: a flag set in the clock in which the CPU clears another kept that other one set\n\tinstrself irq(irq_set), irq_off(irq_clr), dicr_write(dicr_new), dma_end(dma_set);\n\tsel irq_set<16>, irq_clr<16>, dicr_new<31>, dma_set<7>, dicr_old<31>, dma_master;\n\treg_wr dma_master_old;\n\tIREG := (IREG & ^irq_clr) | irq_set;\n\tif(dicr_write) dicr_old = dicr_new;\n\telse           dicr_old = DmaDICR<30:0>;\n\tDmaDICR := 0b0 || (dicr_old<30:24> | (dma_set & dicr_old<22:16>)) || dicr_old<23:0>;\n\tdma_master = DmaDICR<15> | (DmaDICR<23> & /|(DmaDICR<30:24> & DmaDICR<22:16>)); // bit 31\n\tdma_master_old := dma_master;\n\tif(dma_master & ^dma_master_old) irq(0x0008);\n\n\tpar(i=0; i<4; i++){\n"
+    },
+    {
+      "id": "T44.3",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tif(DmaDICR<18>){\n\t\t\tDmaDICR |= 0x04000000;\n\t\t\tIREG |= 0x0008;\n\t\t}\n",
+      "new": "\t\tdma_end(0b0000100);\n"
+    },
+    {
+      "id": "T44.4",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\tif(DmaDICR<19>){\n\t\t\t\tDmaDICR |= 0x08000000;\n\t\t\t\tIREG |= 0x0008;\n\t\t\t}\n",
+      "new": "\t\t\tdma_end(0b0001000);\n"
+    },
+    {
+      "id": "T44.5",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tif(DmaDICR<20>){\n\t\t\tDmaDICR |= 0x10000000;\n\t\t\tIREG |= 0x0008;\n\t\t}\n",
+      "new": "\t\tdma_end(0b0010000);\n"
+    },
+    {
+      "id": "T44.6",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tif(DmaDICR<22>){\n\t\t\tDmaDICR |= 0x40000000;\n\t\t\tIREG |= 0x0008;\n\t\t}\n",
+      "new": "\t\tdma_end(0b1000000);\n"
+    },
+    {
+      "id": "T44.7",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tIREG |= 0x0004;\n",
+      "new": "\t\tirq(0x0004);\n"
+    },
+    {
+      "id": "T44.8",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tIREG |= 0x0080;\n\t}\n\tinstruct pad.interrupt_off par{\n\t\tIREG &= ^0x0080;\n",
+      "new": "\t\tirq(0x0080);\n\t}\n\tinstruct pad.interrupt_off par{\n\t\tirq_off(0x0080);\n"
+    },
+    {
+      "id": "T44.9",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tif(DmaDICR<16>){\n\t\t\tDmaDICR |= 0x01000000;\n\t\t\tIREG |= 0x0008;\n\t\t}\n\t}\n\tinstruct mdec.mdec1_interrupt par{\n/*\n\t\tDmaCHCR_0 &= ^0x01000000;\n\t\tif(DmaDICR<16>){\n\t\t\tDmaDICR |= 0x01000000;\n\t\t\tIREG |= 0x0008;\n\t\t}\n\n\t\tDmaCHCR_1 &= ^0x01000000;\n\t\tif(DmaDICR<17>){\n\t\t\tDmaDICR |= 0x02000000;\n\t\t\tIREG |= 0x0008;\n\t\t}\n*/\n\n\t\tDmaCHCR_0 &= ^0x01000000;\n\t\tDmaCHCR_1 &= ^0x01000000;\n\t\tDmaDICR |= 0b000000 || DmaDICR<17:16> || 0x000000;\n\t\tif(DmaDICR<16> | DmaDICR<17>) IREG |= 0x0008;\n\n",
+      "new": "\t\tdma_end(0b0000001);\n\t}\n\tinstruct mdec.mdec1_interrupt par{\n\t\tDmaCHCR_0 &= ^0x01000000;\n\t\tDmaCHCR_1 &= ^0x01000000;\n\t\tdma_end(0b0000011);\n"
+    },
+    {
+      "id": "T44.10",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\tIREG |= 0x00 || timer_0.irq_code;\n\t}\n\tinstruct timer_1.irq_out par{\n\t\tIREG |= 0x00 || timer_1.irq_code;\n\t}\n\tinstruct timer_2.irq_out par{\n\t\tIREG |= 0x00 || timer_2.irq_code;\n",
+      "new": "\t\tirq(0x00 || timer_0.irq_code);\n\t}\n\tinstruct timer_1.irq_out par{\n\t\tirq(0x00 || timer_1.irq_code);\n\t}\n\tinstruct timer_2.irq_out par{\n\t\tirq(0x00 || timer_2.irq_code);\n"
+    },
+    {
+      "id": "T44.11",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\tIREG |= 0x0001;\n",
+      "new": "\t\t\tirq(0x0001);\n"
+    },
+    {
+      "id": "T44.12",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tcpu_A<15:0>==0x10F4 : io_reg := DmaDICR;\n\t\t\t\t\t\tcpu_A<15:0>==0x10F6 : io_reg := DmaDICR; // Byte read <23:16>\n",
+      "new": "\t\t\t\t\t\tcpu_A<15:0>==0x10F4 : io_reg := dma_master || DmaDICR<30:0>;\n\t\t\t\t\t\tcpu_A<15:0>==0x10F6 : io_reg := dma_master || DmaDICR<30:0>; // Byte read <23:16>\n"
+    },
+    {
+      "id": "T44.13",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\t\tio_reg := mdec.ReadStatus().dout;\n",
+      "new": "\t\t\t\t\t\t\tio_reg := mdec.ReadStatus().dout | 0x80040000; // T44: output empty, block 4 as after a reset\n"
+    },
+    {
+      "id": "T44.14",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tIREG &= cpu_Dout<15:0>;\n",
+      "new": "\t\t\t\t\t\tirq_off(^cpu_Dout<15:0>);\n"
+    },
+    {
+      "id": "T44.15",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<3> & (cpu_Dout==0x01000201)){\n",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<3> & cpu_Dout<24>){\n"
+    },
+    {
+      "id": "T44.16",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<7> & (cpu_Dout==0x01000200)){\n",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<7> & cpu_Dout<24>){\n"
+    },
+    {
+      "id": "T44.17",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<11>) any{\n\t\t\t\t\t\t\tcpu_Dout==0x01000200 : par{\n\t\t\t\t\t\t\t\tdma_GPU.Execute_vram2mem();\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\tcpu_Dout==0x01000201 : par{\n\t\t\t\t\t\t\t\tdma_GPU.Execute_mem2vram();\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t(cpu_Dout==0x01000401)\n",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<11> & cpu_Dout<24> & (cpu_Dout<28> | cpu_Dout<9> | cpu_Dout<10>)) any{ // T44: not one exact value\n\t\t\t\t\t\t\t^cpu_Dout<10> & ^cpu_Dout<0> : par{\n\t\t\t\t\t\t\t\tdma_GPU.Execute_vram2mem();\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t^cpu_Dout<10> & cpu_Dout<0> : par{\n\t\t\t\t\t\t\t\tdma_GPU.Execute_mem2vram();\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\tcpu_Dout<10>\n"
+    },
+    {
+      "id": "T44.18",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<19> & ((cpu_Dout==0x01000201) | (cpu_Dout==0x01000200))){ // mem2spuram\n",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<19> & cpu_Dout<24>){ // mem2spuram\n"
+    },
+    {
+      "id": "T44.19",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<27> & (cpu_Dout==0x11000002)){\n",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<27> & cpu_Dout<24> & cpu_Dout<28>){\n"
+    },
+    {
+      "id": "T44.20",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T44.",
+      "old": "\t\t\t\t\t\tsel tmp<32>;\n\t\t\t\t\t\ttmp = (^cpu_Dout) & DmaDICR;\n\t\t\t\t\t\tDmaDICR := ((tmp @ cpu_Dout) & 0x00FFFFFF) @ tmp;\n\t\t\t\t\t}\n\t\t\t\t\tcpu_A<15:0>==0x10F6 : par{ // DMACèÝRg[(oCgANZX)\n\t\t\t\t\t\tDmaDICR := DmaDICR<31:24> || cpu_Dout<7:0> || DmaDICR<15:0>;\n",
+      "new": "\t\t\t\t\t\tdicr_write((DmaDICR<30:24> & ^cpu_Dout<30:24>) || cpu_Dout<23:0>);\n\t\t\t\t\t}\n\t\t\t\t\tcpu_A<15:0>==0x10F6 : par{ // DMACèÝRg[(oCgANZX)\n\t\t\t\t\t\tdicr_write(DmaDICR<30:24> || cpu_Dout<7:0> || DmaDICR<15:0>);\n"
+    },
+    {
+      "id": "T45",
+      "file": "Timer.sflp",
+      "upstream_sha256": "35be9cefb4090a2ce0eeb9219bb12c80a3ecc834f6f47d705cbe8bacab79061d",
+      "class": "B",
+      "why": "A timer that does not reset at its target never interrupted there.",
+      "old": "\t\t\tmode := io_Din;\n",
+      "new": "\t\t\tmode := 0b000001 || io_Din<9:0>; // T45: bit 10 reads 1, the flags 11 and 12 start at 0\n"
+    },
+    {
+      "id": "T45.2",
+      "file": "Timer.sflp",
+      "upstream_sha256": "35be9cefb4090a2ce0eeb9219bb12c80a3ecc834f6f47d705cbe8bacab79061d",
+      "class": "B",
+      "why": "See T45.",
+      "old": "\tinstruct run33 if(^io_set){\n",
+      "new": "\t// T45: without a reset at the target it is passed: flag and interrupt there too\n\treg_wr passed;\n\n\tinstruct run33 if(^io_set){\n\n\t\tpassed := count==target;\n\n\t\tif((index!=3) & ^mode<3> & (count==target) & ^passed){\n\t\t\tmode |= 0x0800;\n\t\t\tif(mode<4> & (mode<6> | ^irq_state)){\n\t\t\t\tirq_out();\n\t\t\t\tirq_state := 0b1;\n\t\t\t}\n\t\t}\n"
+    },
+    {
       "id": "T50",
       "file": "SoundProcessingUnit.sflp",
       "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
@@ -1594,24 +1792,6 @@
       "why": "See T51.",
       "old": "\tinstruct mdec.mdec0_interrupt par{\n\t\tDmaCHCR_0 &= ^0x01000000;\n",
       "new": "\tinstruct mdec.mdec0_interrupt par{\n\t\tchcr_0 := 0b0;\n"
-    },
-    {
-      "id": "T51.12",
-      "file": "PlayStation_core.sflp",
-      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
-      "class": "B",
-      "why": "See T51.",
-      "old": "/*\n\t\tDmaCHCR_0 &= ^0x01000000;\n",
-      "new": "/*\n\t\tchcr_0 := 0b0;\n"
-    },
-    {
-      "id": "T51.13",
-      "file": "PlayStation_core.sflp",
-      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
-      "class": "B",
-      "why": "See T51.",
-      "old": "\n\t\tDmaCHCR_1 &= ^0x01000000;\n\t\tif(DmaDICR<17>){\n",
-      "new": "\n\t\tchcr_1 := 0b0;\n\t\tif(DmaDICR<17>){\n"
     },
     {
       "id": "T51.14",
@@ -2826,6 +3006,56 @@
       "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. Hold (see O-CD2).",
       "old": "\tstage cpu_write {\n\t\tpar{\n",
       "new": "\tstage cpu_write {\n\t\tif(gpu_hold); // cpu-during-draw\n\t\telse par{\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "GTE on one shared datapath, bit-exact against 1100 results recorded on a console; upstream has a copy of the arithmetic per command (5,100 ALMs, 47 DSP blocks)",
+      "old": "%i \"GeometryTransformationEngine.h\"\n",
+      "new": "// T43: one shared datapath (Pocket/gte/gte_shared.sv)\ndeclare gte_shared\n{\n\tinput rt_data<32>, rd<5>, op<32>;\n\tinstrin MFC2, CFC2, MTC2, CTC2, CMD;\n\tinstr_arg MFC2(rd);\n\tinstr_arg CFC2(rd);\n\tinstr_arg MTC2(rt_data, rd);\n\tinstr_arg CTC2(rt_data, rd);\n\toutput dout<32>;\n\toutput running;\n}\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.2",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "\tGeometryTransformationEngine gte;\n",
+      "new": "\tgte_shared gte;\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.3",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "dbg = dbg_reg | gte.dbg;\n",
+      "new": "dbg = dbg_reg;\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.4",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "\thalt_code = halt_code_reg | gte.halt_code;\n",
+      "new": "\thalt_code = halt_code_reg;\n"
+    },
+    {
+      "option": "gte-shared",
+      "id": "O-GTE.5",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "D",
+      "why": "See O-GTE.",
+      "old": "\t\t\t\t\tany{\n\t\t\t\t\t\tfunct==0x01 : gte.RTPS();\n\t\t\t\t\t\tfunct==0x06 : gte.NCLIP();\n\t\t\t\t\t\tfunct==0x0C : gte.OP();\n\t\t\t\t\t\tfunct==0x10 : gte.DPCS();\n\t\t\t\t\t\tfunct==0x11 : gte.INTPL();\n\t\t\t\t\t\tfunct==0x12 : gte.MVMVA();\n\t\t\t\t\t\tfunct==0x13 : gte.NCDS();\n\t\t\t\t\t\tfunct==0x16 : gte.NCDT();\n\t\t\t\t\t\tfunct==0x1B : gte.NCCS();\n\t\t\t\t\t\tfunct==0x1C : gte.CC();\n\t\t\t\t\t\tfunct==0x1E : gte.NCS();\n\t\t\t\t\t\tfunct==0x20 : gte.NCT();\n\t\t\t\t\t\tfunct==0x28 : gte.SQR();\n\t\t\t\t\t\tfunct==0x2A : gte.DPCT();\n\t\t\t\t\t\tfunct==0x2D : gte.AVSZ3();\n\t\t\t\t\t\tfunct==0x2E : gte.AVSZ4();\n\t\t\t\t\t\tfunct==0x30 : gte.RTPT();\n\t\t\t\t\t\tfunct==0x3D : gte.GPF();\n\t\t\t\t\t\tfunct==0x3E : gte.GPL();\n\t\t\t\t\t\tfunct==0x3F : gte.NCCT();\n\t\t\t\t\t\tfunct==0x14 : gte.CDP(); // T40\n\t\t\t\t\t\tfunct==0x29 : gte.DCPL();\n\t\t\t\t\t\telse : par{\n\t\t\t\t\t\t\t; // T42: no operation\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\tgte.CMD(); // T43: decodes op itself, unknown functions do nothing\n"
     }
   ],
   "generated_files": [
