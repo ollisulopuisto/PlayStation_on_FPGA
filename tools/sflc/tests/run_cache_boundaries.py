@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix='psx-cache-boundaries-') as temp:
     output = build / 'tb_cache_boundaries.vvp'
     bench = ROOT / 'tools/sflc/tests/tb_cache_boundaries.sv'
     subprocess.run(['iverilog', '-g2012', '-s', 'tb_cache_boundaries', '-o', str(output), *paths, str(bench)], check=True, timeout=30)
-    result = subprocess.run(['vvp', str(output)], capture_output=True, text=True, timeout=30)
+    result = subprocess.run(['vvp', str(output)], capture_output=True, text=True, timeout=30, check=False)
     sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)
     if result.returncode:

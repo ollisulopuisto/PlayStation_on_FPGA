@@ -16,7 +16,6 @@ Exit status 0 only when every cycle matches and both simulations print DONE.
 This is random-stimulus evidence on externally visible outputs, not a proof.
 """
 import argparse
-import os
 import re
 import subprocess
 import sys
@@ -110,11 +109,11 @@ def simulate(label, sv, leaves, module, ports, cycles, seed, work, timeout, prob
     tb.write_text(bench(module, ports, cycles, seed, str(trace).replace('\\', '/'), probes))
     vvp = work / ('%s.vvp' % label)
     cmd = ['iverilog', '-g2012', '-s', 'tb', '-o', str(vvp), str(tb), str(sv), *map(str, leaves)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     if r.returncode != 0:
         sys.stderr.write(r.stderr[-4000:])
         raise SystemExit('iverilog failed for %s' % label)
-    r = subprocess.run(['vvp', '-n', str(vvp)], capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(['vvp', '-n', str(vvp)], capture_output=True, text=True, timeout=timeout, check=False)
     if r.returncode != 0 or 'DONE' not in r.stdout:
         sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
         raise SystemExit('simulation failed for %s' % label)
@@ -154,7 +153,7 @@ def main(argv=None):
     names = [n for d, n, _ in old_ports if d == 'output']
     for name, depth in probes:
         names += ['%s[%d]' % (name, i) for i in range(depth)] if depth else [name]
-    for i, (x, y) in enumerate(zip(old, new)):
+    for x, y in zip(old, new):
         if x != y:
             xs, ys = x.split(), y.split()
             bad = [names[j] for j in range(1, len(xs)) if xs[j] != ys[j]] if len(xs) == len(ys) else ['?']

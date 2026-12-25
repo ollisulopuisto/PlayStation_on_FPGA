@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_sta  # noqa: E402
 
 PICK = Path(__file__).resolve().parent / "pick_best_seed.py"
+CHECK = PICK.with_name("check_sta.py")
 
 
 def summary(*sections: tuple[str, list[tuple[str, float]]]) -> str:
@@ -25,6 +26,12 @@ def summary(*sections: tuple[str, list[tuple[str, float]]]) -> str:
         for clock, slack in rows:
             out.append(f"; {clock} ; {slack:+.3f} ;")
     return "\n".join(out) + "\n"
+
+
+def quartus_25(**slacks: float) -> str:
+    """Quartus 25.1's layout, one clock per analysis."""
+    return "".join(f"Type  : Slow 1100mV 85C Model {kind} 'clk'\nSlack : {slack:.3f}\nTNS   : 0.000\n\n"
+                   for kind, slack in slacks.items())
 
 
 def make_fit(root: Path, name: str, seed: int | None, text: str | None, rbf: bool = True) -> Path:
@@ -41,7 +48,7 @@ def make_fit(root: Path, name: str, seed: int | None, text: str | None, rbf: boo
 
 def run_pick(fits: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(PICK), str(fits)], capture_output=True, text=True
+        [sys.executable, str(PICK), str(fits)], capture_output=True, text=True, check=False
     )
 
 
@@ -67,12 +74,27 @@ def main() -> int:
         )
         ok(check_sta.setup_slacks(real) == [("pll|divclk", -0.122), ("clk_74a", 3.160)], "Quartus 25.1 summary")
 
+    # Every analysis has to hold: a hold violation cannot be cured by a slower clock.
+    with tempfile.TemporaryDirectory() as tmp:
+        fits = Path(tmp) / "fits"
+        make_fit(fits, "fit-1", 1, quartus_25(Setup=0.300, Hold=0.050, Recovery=1.0))
+        make_fit(fits, "fit-2", 2, quartus_25(Setup=1.900, Hold=-0.040))
+        make_fit(fits, "fit-3", 3, quartus_25(Setup=1.800, **{"Minimum Pulse Width": -0.100}))
+        r = run_pick(fits)
+        ok(r.returncode == 0 and "best_seed=1" in r.stdout, "hold and pulse width violations excluded")
+        for fit, code in (("fit-1", 0), ("fit-2", 1), ("fit-3", 1)):
+            r = subprocess.run([sys.executable, str(CHECK), str(fits / fit)], capture_output=True, text=True, check=False)
+            ok(r.returncode == code, f"check_sta {fit}: rc={r.returncode} {r.stdout}")
+
     # Parser: setup section only, hold section ignored.
     text = summary(
         ("Setup Summary", [("clk_sys", 0.341), ("clk_vid", 1.002)]),
         ("Hold Summary", [("clk_sys", -2.500)]),
     )
-    slacks = check_sta.setup_slacks(_write(text))
+    with tempfile.TemporaryDirectory() as tmp:
+        tables = Path(tmp) / "ap_core.sta.summary"
+        tables.write_text(text)
+        slacks = check_sta.setup_slacks(tables)
     ok(len(slacks) == 2, "hold section not misread as setup")
     ok(min(v for _, v in slacks) == 0.341, "worst setup slack parsed")
 
@@ -114,13 +136,6 @@ def main() -> int:
 
     print(f"ok - {checks} checks passed")
     return 0
-
-
-def _write(text: str) -> Path:
-    fh = tempfile.NamedTemporaryFile("w", suffix=".summary", delete=False)
-    fh.write(text)
-    fh.close()
-    return Path(fh.name)
 
 
 if __name__ == "__main__":

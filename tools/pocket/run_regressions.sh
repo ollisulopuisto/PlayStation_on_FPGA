@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the bounded Pocket HDL regressions with Icarus Verilog.
+# Run the bounded Pocket regressions: HDL benches with Icarus Verilog, and every
+# Python test of tools/pocket and tools/sflc.
 #
 # Usage: tools/pocket/run_regressions.sh [LOG_DIR]
 #
@@ -8,7 +9,7 @@
 # if any compile or simulation step fails. No waveforms are dumped.
 # Covers isolated behavioral benches only; not a full-system or hardware test.
 #
-# Benches run concurrently (each compile+sim is independent) and results are
+# Tests run concurrently (each compile+sim is independent) and results are
 # reported in a fixed order once all of them finish. Set REGRESSION_JOBS=1 to
 # force serial execution, e.g. on a single-core machine.
 set -u
@@ -16,7 +17,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 # Check tools before creating any files, so an empty PATH is reported cleanly.
-for tool in iverilog vvp; do
+for tool in iverilog vvp python3; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "ERROR: required tool not found in PATH: $tool" >&2
         exit 2
@@ -24,14 +25,16 @@ for tool in iverilog vvp; do
 done
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/pocket_regress.XXXXXX")" || exit 2
-LOG_DIR="${1:-$WORK/logs}"
+trap 'rm -rf "$WORK"' EXIT
+LOG_DIR="${1:-$(mktemp -d "${TMPDIR:-/tmp}/pocket_regress_logs.XXXXXX")}"
 mkdir -p "$LOG_DIR" || exit 2
+LOG_DIR="$(cd "$LOG_DIR" && pwd)" || exit 2  # the tests run from ROOT
 STATUS_DIR="$WORK/status"
 mkdir -p "$STATUS_DIR" || exit 2
 
-# One worker per bench: compile + sim, then record the verdict in a status
-# file. Nothing here may touch shared state; the main shell only reads the
-# status files after wait.
+# One worker per test: run it, then record the verdict in a status file.
+# Nothing here may touch shared state; the main shell only reads the status
+# files after wait.
 run_test() {
     local name="$1"; shift
     local log="$LOG_DIR/$name.log"
@@ -48,19 +51,14 @@ run_test() {
 
 cd "$ROOT" || exit 2
 
-# Memory frontend at the documented parameter sets (see docs/POCKET_IMPLEMENTATION.md).
-MEM_SRC=(-c Pocket/rtl/psx_mem.f Pocket/tb/tb_psx_mem.sv)
-mem_params=(
-    "default:"
-    "min:-Ptb_psx_mem.N=1 -Ptb_psx_mem.URGENT_MAX=0 -Ptb_psx_mem.TAGW=1"
-    "wide:-Ptb_psx_mem.N=7 -Ptb_psx_mem.URGENT_MAX=1 -Ptb_psx_mem.TAGW=5"
-)
-
 # Fixed report order; tests are launched in this order too.
 TESTS=()
 
 launch_test() {
     local name="$1"; shift
+    case " ${TESTS[*]-} " in
+        *" $name "*) echo "ERROR: two tests are called $name" >&2; exit 2 ;;
+    esac
     TESTS+=("$name")
     if [ "${REGRESSION_JOBS:-0}" = 1 ]; then
         run_test "$name" "$@"
@@ -69,35 +67,33 @@ launch_test() {
     fi
 }
 
-for entry in "${mem_params[@]}"; do
-    label="${entry%%:*}"
-    # shellcheck disable=SC2086
-    params="${entry#*:}"
-    out="$WORK/tb_psx_mem_$label.vvp"
-    # shellcheck disable=SC2086
-    launch_test "psx_mem_$label" sh -c \
-        "iverilog -g2012 -s tb_psx_mem $params -o '$out' ${MEM_SRC[*]} && vvp -n '$out' +seed=3 +cycles=6000"
-done
+# bench NAME TOP "SIMULATION ARGUMENTS" [iverilog options and sources ...]
+# shellcheck disable=SC2329  # called through run_test
+bench() {
+    local vvp_file="$WORK/$1.vvp" top="$2" args="$3"; shift 3
+    # shellcheck disable=SC2086  # the arguments are words
+    iverilog -g2012 -s "$top" -o "$vvp_file" "$@" && vvp -n "$vvp_file" $args
+}
+launch_bench() { launch_test "$1" bench "$@"; }
 
-out="$WORK/tb_ram.vvp"
-launch_test ram_320x240x15_dp sh -c \
-    "iverilog -g2012 -s tb_ram_320x240x15_dp -o '$out' Pocket/rtl/ram_320x240x15_dp.sv Pocket/tb/tb_ram_320x240x15_dp.sv && vvp -n '$out' +seed=3"
+# shellcheck disable=SC2329  # called through run_test
+python_test() { python3 "$@" && echo "PASS $1"; }
 
-out="$WORK/tb_sram.vvp"
-launch_test sram_ctrl sh -c \
-    "iverilog -g2012 -s tb_sram_ctrl -o '$out' Pocket/rtl/sram_ctrl.sv Pocket/tb/tb_sram_ctrl.sv && vvp -n '$out' +seed=3 +ops=4000"
+# Memory frontend at the documented parameter sets (see docs/POCKET_IMPLEMENTATION.md).
+MEM=(-c Pocket/rtl/psx_mem.f Pocket/tb/tb_psx_mem.sv)
+launch_bench psx_mem_default tb_psx_mem "+seed=3 +cycles=6000" "${MEM[@]}"
+launch_bench psx_mem_min tb_psx_mem "+seed=3 +cycles=6000" \
+    -Ptb_psx_mem.N=1 -Ptb_psx_mem.URGENT_MAX=0 -Ptb_psx_mem.TAGW=1 "${MEM[@]}"
+launch_bench psx_mem_wide tb_psx_mem "+seed=3 +cycles=6000" \
+    -Ptb_psx_mem.N=7 -Ptb_psx_mem.URGENT_MAX=1 -Ptb_psx_mem.TAGW=5 "${MEM[@]}"
 
-out="$WORK/tb_bcd_itob.vvp"
-launch_test bcd_itob sh -c \
-    "iverilog -g2012 -s tb_bcd_itob -o '$out' bcd_itob.v tools/pocket/tests/tb_bcd_itob.sv && vvp -n '$out'"
-
-out="$WORK/tb_bcd_btoi.vvp"
-launch_test bcd_btoi sh -c \
-    "iverilog -g2012 -s tb_bcd_btoi -o '$out' bcd_btoi.v tools/pocket/tests/tb_bcd_btoi.sv && vvp -n '$out'"
-
-out="$WORK/tb_pocket_gamepad_ctrl.vvp"
-launch_test pocket_gamepad_ctrl sh -c \
-    "iverilog -g2012 -s tb_pocket_gamepad_ctrl -o '$out' Pocket/rtl/pocket_gamepad_ctrl.sv Pocket/tb/tb_pocket_gamepad_ctrl.sv && vvp -n '$out'"
+launch_bench ram_320x240x15_dp tb_ram_320x240x15_dp "+seed=3" \
+    Pocket/rtl/ram_320x240x15_dp.sv Pocket/tb/tb_ram_320x240x15_dp.sv
+launch_bench sram_ctrl tb_sram_ctrl "+seed=3 +ops=4000" Pocket/rtl/sram_ctrl.sv Pocket/tb/tb_sram_ctrl.sv
+launch_bench bcd_itob tb_bcd_itob "" bcd_itob.v tools/pocket/tests/tb_bcd_itob.sv
+launch_bench bcd_btoi tb_bcd_btoi "" bcd_btoi.v tools/pocket/tests/tb_bcd_btoi.sv
+launch_bench pocket_gamepad_ctrl tb_pocket_gamepad_ctrl "" \
+    Pocket/rtl/pocket_gamepad_ctrl.sv Pocket/tb/tb_pocket_gamepad_ctrl.sv
 
 for name in cache_d dma_otc cdrom_getid; do
     launch_test "$name" tools/pocket/test_disc_and_dma.sh "$name"
@@ -109,6 +105,13 @@ launch_test ps1_cue python3 -I tools/pocket/test_ps1_cue.py
 
 # XA audio decoder against its reference model.
 launch_test xa_audio Pocket/xa/run_xa_tests.sh
+
+# Diagnostic core, the SFL+ compiler, and every test_*.py (a new one needs no line here).
+launch_test diagnostic python_test tools/pocket/run_diagnostic.py --timeout-seconds 300
+launch_test sflc python_test tools/sflc/tests/run_tests.py
+for test in tools/pocket/test_*.py tools/sflc/tests/test_*.py; do
+    launch_test "$(basename "$test" .py)" python_test "$test"
+done
 
 wait
 

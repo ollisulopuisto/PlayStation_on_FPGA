@@ -25,17 +25,19 @@ for f in "$QINST" "$QDZ"; do
     : "${ASSETS_TOKEN:?ASSETS_TOKEN secret is not set}"
     GH_TOKEN=$ASSETS_TOKEN gh release download "$ASSETS_TAG" -R "$ASSETS_REPO" -p "$f" &
     pids="$pids $!"
+  else
+    echo "in the cache: $f"
   fi
 done
 rc=0
 for p in $pids; do wait "$p" || rc=1; done
 [ "$rc" -eq 0 ]
-# refuse an HTML error page posing as an installer, then verify pinned bytes
-head -c 2 "$QINST" | grep -q '#!'
+# the pinned bytes, whether they were just downloaded or come from the cache
 echo "$QINST_SHA256  $QINST" | sha256sum -c -
 echo "$QDZ_SHA256  $QDZ" | sha256sum -c -
 ls -l
 [ "${DOWNLOAD_ONLY:-0}" = 1 ] && exit 0
+unset ASSETS_TOKEN GH_TOKEN  # the installer does not need them
 chmod +x "$QINST"
 "./$QINST" --nox11 --noprogress -- --cli --download-dir "$DL" --install-dir "$HOME/altera/25.1std" \
   --accept-eula --components quartus,cyclonev

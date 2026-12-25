@@ -158,7 +158,7 @@ def verify_archive_hash(archive: Path) -> None:
 
 def download_archive(destination: Path) -> None:
     try:
-        with urlopen(ARCHIVE_URL, timeout=30) as response, destination.open("wb") as out:
+        with urlopen(ARCHIVE_URL, timeout=30) as response, destination.open("wb") as out:  # noqa: S310 (https, constant)
             total = 0
             while True:
                 block = response.read(1024 * 1024)

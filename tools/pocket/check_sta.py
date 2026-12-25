@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Report the worst setup slack from a Quartus .sta.summary and fail on negative slack.
+"""Report the worst setup slack from a Quartus .sta.summary and fail on negative slack of any analysis.
 
 Usage: python3 tools/pocket/check_sta.py output_files
 
-Prints one line per parsed clock ("<clock>: <slack> ns") and a final
+Prints one line per parsed clock ("<clock>: <slack> ns"), one line per hold,
+recovery, removal or pulse-width violation, and a final
 "worst setup slack: <value> ns" line. Exit codes:
-  0  at least one setup slack parsed, all non-negative
-  1  at least one negative setup slack
+  0  at least one setup slack parsed, all non-negative, no other violation
+  1  at least one negative slack
   2  no setup slack could be parsed (format unknown; says so loudly)
 
 The Quartus summary layout has changed between versions, so this parses
@@ -24,25 +25,36 @@ from pathlib import Path
 
 ROW = re.compile(r"^\s*;\s*(?P<clock>[^;]+?)\s*;\s*(?P<slack>[-+]?[0-9]+\.[0-9]+)\s*;")
 # Quartus 25.1: "Type  : Slow 1100mV 85C Model Setup 'clock'", then "Slack : -0.122"
-TYPE = re.compile(r"^\s*Type\s*:.*\bSetup\s+'(?P<clock>[^']+)'")
+TYPE = re.compile(r"^\s*Type\s*:.*\b(?P<kind>Setup|Hold|Recovery|Removal|Minimum Pulse Width)\s+'(?P<clock>[^']+)'")
 SLACK = re.compile(r"^\s*Slack\s*:\s*(?P<slack>[-+]?[0-9]+\.[0-9]+)")
+
+
+def typed_slacks(summary: Path) -> list[tuple[str, str, float]]:
+    """Parse (analysis, clock, slack) from the "Type"/"Slack" blocks of Quartus 25.1."""
+    block = None
+    slacks: list[tuple[str, str, float]] = []
+    for line in summary.read_text(errors="replace").splitlines():
+        if re.match(r"\s*Type\s*:", line):
+            block = TYPE.match(line)
+            continue
+        value = SLACK.match(line)
+        if value and block:
+            slacks.append((block.group("kind"), block.group("clock"), float(value.group("slack"))))
+            block = None
+    return slacks
+
+
+def other_violations(summary: Path) -> list[tuple[str, str, float]]:
+    """Negative slacks of the analyses other than setup (hold, recovery, removal, pulse width)."""
+    return [entry for entry in typed_slacks(summary) if entry[0] != "Setup" and entry[2] < 0]
 
 
 def setup_slacks(summary: Path) -> list[tuple[str, float]]:
     """Parse (clock, slack) pairs from the Setup sections of a .sta.summary."""
     setup = False
-    clock = None
-    slacks: list[tuple[str, float]] = []
+    slacks = [(clock, slack) for kind, clock, slack in typed_slacks(summary) if kind == "Setup"]
     for line in summary.read_text(errors="replace").splitlines():
         if re.match(r"\s*Type\s*:", line):
-            block = TYPE.match(line)
-            clock = block.group("clock") if block else None
-            continue
-        value = SLACK.match(line)
-        if value:
-            if clock is not None:
-                slacks.append((clock, float(value.group("slack"))))
-            clock = None
             continue
         heading = re.sub(r"[;+|]", " ", line).strip().lower()
         if "summary" in heading or "model" in heading:
@@ -69,8 +81,11 @@ def main() -> int:
     worst = min(value for _, value in slacks)
     for clock, value in slacks:
         print(f"{clock}: {value:+.3f} ns")
+    violations = other_violations(summary)
+    for kind, clock, value in violations:
+        print(f"{kind} violation, {clock}: {value:+.3f} ns")
     print(f"worst setup slack: {worst:+.3f} ns")
-    return 0 if worst >= 0 else 1
+    return 0 if worst >= 0 and not violations else 1
 
 
 if __name__ == "__main__":

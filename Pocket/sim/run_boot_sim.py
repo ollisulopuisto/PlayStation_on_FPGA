@@ -11,7 +11,6 @@ the repository. Frames are written to OUT as PPM files.
 """
 import argparse
 import hashlib
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +20,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 def sh(cmd, **kw):
     print('$ ' + ' '.join(str(c) for c in cmd), flush=True)
-    return subprocess.run([str(c) for c in cmd], **kw)
+    return subprocess.run([str(c) for c in cmd], check=False, **kw)  # callers look at returncode
 
 
 def build(bdir):
@@ -33,10 +32,11 @@ def build(bdir):
     files = [src / 'PlayStation_core.sv', src / 'reverb.sv', src / 'spu_dsp_shared.sv',
              src / 'DigitalSignalProcessor_shared.sv', *sorted(src.glob('*.v')),
              REPO / 'Pocket' / 'sim' / 'tb_psx_boot.sv']
-    r = sh(['verilator', '--binary', '--timing', '-O3', '--x-assign', 'fast', '--x-initial', 'fast',
-            '-Wno-fatal', '-Wno-lint', '-Wno-style', '-Wno-WIDTH', '-Wno-MULTIDRIVEN', '-Wno-UNOPTFLAT',
-            '--top-module', 'tb_psx_boot', '-j', '8', '--Mdir', bdir / 'obj', *files],
-           stdout=open(bdir / 'verilator.log', 'w'), stderr=subprocess.STDOUT)
+    with (bdir / 'verilator.log').open('w') as log:
+        r = sh(['verilator', '--binary', '--timing', '-O3', '--x-assign', 'fast', '--x-initial', 'fast',
+                '-Wno-fatal', '-Wno-lint', '-Wno-style', '-Wno-WIDTH', '-Wno-MULTIDRIVEN', '-Wno-UNOPTFLAT',
+                '--top-module', 'tb_psx_boot', '-j', '8', '--Mdir', bdir / 'obj', *files],
+               stdout=log, stderr=subprocess.STDOUT)
     if r.returncode: sys.exit('verilator failed, see %s' % (bdir / 'verilator.log'))
     print('BUILT', bdir / 'obj' / 'Vtb_psx_boot')
 

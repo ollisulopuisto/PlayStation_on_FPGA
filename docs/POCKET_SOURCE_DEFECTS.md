@@ -30,7 +30,7 @@ Line 4 notes a missing module, not an error in the grep-visible text.
 ## Reproduce
 
 ```sh
-cd /Users/dst/Documents/koodi/PlayStation_on_FPGA-master
+# from the repository root
 export PYTHONDONTWRITEBYTECODE=1 LC_ALL=C
 
 # compiler errors (expect exit 1 each; default defines)

@@ -39,7 +39,7 @@ def ps(script, timeout=90):
     enc = base64.b64encode(script.encode('utf-16le')).decode()
     cmd = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', HOST,
            'powershell -NoProfile -NonInteractive -EncodedCommand ' + enc]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -78,7 +78,11 @@ def push(a):
     d = root(a) / a.name
     remote = '%s:/E:/psx/area-%s' % (HOST, a.name)
     rc, out = ps('if (Test-Path E:\\psx\\area-%s) { Remove-Item -Recurse -Force E:\\psx\\area-%s }; "ok"' % (a.name, a.name))
-    r = subprocess.run(['scp', '-q', '-r', '-o', 'BatchMode=yes', str(d), remote], capture_output=True, text=True)
+    if rc:  # scp would copy into the old directory and Quartus would measure the old files
+        print('push', a.name, 'could not clear the remote directory:', out)
+        return 1
+    r = subprocess.run(['scp', '-q', '-r', '-o', 'BatchMode=yes', str(d), remote],
+                       capture_output=True, text=True, check=False)
     print('push', a.name, 'exit', r.returncode, r.stderr.strip())
     return r.returncode
 
@@ -88,7 +92,7 @@ def start(a):
     script = ('& powershell -NoProfile -ExecutionPolicy Bypass -File E:\\fpga-shared\\qrun.ps1 '
               '-Session pocket-psx -WorkDir %s\\area-%s -Command "%s" -MaxWaitMinutes 1'
               % (REMOTE_ROOT, a.name, cmd))
-    rc, out = ps(script, timeout=150)
+    _, out = ps(script, timeout=150)
     print(out)
     return 0 if 'STARTED' in out else 1
 
@@ -98,7 +102,7 @@ def status(a):
               'if ($d) { "DONE exit=$(Get-Content $d.FullName)" } else { "RUNNING" }; '
               '$l = Get-ChildItem "$w\\qrun-*.log" -ErrorAction SilentlyContinue | Select-Object -Last 1; '
               'if ($l) { Get-Content $l.FullName | Select-Object -Last %d }' % (REMOTE_ROOT, a.name, a.tail))
-    rc, out = ps(script)
+    _, out = ps(script)
     print(out)
     return 0 if out.startswith('DONE') else 3
 
@@ -108,7 +112,7 @@ def fetch(a):
     for kind in ('map', 'fit'):
         rpt = '%s.%s.rpt' % (a.name, kind)
         r = subprocess.run(['scp', '-q', '-o', 'BatchMode=yes', '%s:/E:/psx/area-%s/%s' % (HOST, a.name, rpt), str(d / rpt)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, check=False)
         if r.returncode == 0:
             print('fetched', rpt)
     return summary(a)

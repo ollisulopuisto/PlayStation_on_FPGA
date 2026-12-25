@@ -32,42 +32,53 @@ jobs:
     name: Validate inputs
     runs-on: ubuntu-22.04
     timeout-minutes: 5
+    permissions: {}
     outputs:
       seeds: ${{ steps.v.outputs.seeds }}
+      flags: ${{ steps.v.outputs.flags }}
     steps:
       - id: v
         env:
-          SEEDS: ${{ github.event.inputs.seeds }}
+          SEEDS: ${{ inputs.seeds }}
+          FLAGS: ${{ inputs.flags }}
+          LC_ALL: C  # a-z means a-z
         run: |
           if ! [[ "$SEEDS" =~ ^[1-8](,[1-8]){0,7}$ ]]; then
-            echo "::error::seeds must be 1-8 comma-separated values, each in 1..8 (got '$SEEDS')"
+            echo "::error::seeds must be 1-8 comma-separated values, each in 1..8"
+            exit 1
+          fi
+          if ! [[ "$FLAGS" =~ ^[a-z0-9\ -]*$ ]]; then
+            echo "::error::flags may only have lower-case letters, digits, spaces and dashes"
             exit 1
           fi
           echo "seeds=[$SEEDS]" >> "$GITHUB_OUTPUT"
+          echo "flags=$FLAGS" >> "$GITHUB_OUTPUT"
 
   regressions:
     name: HDL regressions (Icarus)
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - name: Install Icarus Verilog
         run: |
           sudo apt-get update
           sudo apt-get install -y iverilog
       - name: Run regressions
         run: bash tools/pocket/run_regressions.sh
-      - name: Test the seed-selection flow
-        run: python3 tools/pocket/test_pick_best_seed.py
 
   quartus-cache:
     name: Download and cache Quartus installers
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - id: c
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ~/quartus-dl
           key: ${{ env.QUARTUS_CACHE_KEY }}
@@ -75,7 +86,6 @@ jobs:
         if: steps.c.outputs.cache-hit != 'true'
         env:
           ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
-          GH_TOKEN: ${{ secrets.ASSETS_TOKEN }}
         run: DOWNLOAD_ONLY=1 .github/scripts/install_quartus.sh  # gh CLI is preinstalled on hosted runners
 
   fit:
@@ -88,7 +98,9 @@ jobs:
       matrix:
         seed: ${{ fromJSON(needs.validate.outputs.seeds) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
@@ -97,27 +109,29 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libtinfo5 libncurses5 libpng16-16 libfreetype6 libsm6 libxrender1 libxext6 libxtst6 libxi6 libxft2 locales
-      - uses: actions/cache/restore@v4
+      - id: c
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ~/quartus-dl
           key: ${{ env.QUARTUS_CACHE_KEY }}
-      - name: Install Quartus Lite 25.1std
+      # Normally skipped. Only this step has the token; the installer itself runs without it.
+      - name: Download installers on cache miss
+        if: steps.c.outputs.cache-hit != 'true'
         env:
           ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
-          GH_TOKEN: ${{ secrets.ASSETS_TOKEN }}
+        run: DOWNLOAD_ONLY=1 .github/scripts/install_quartus.sh
+      - name: Install Quartus Lite 25.1std
         run: .github/scripts/install_quartus.sh
-      - name: Fetch pinned APF template and diagnostic reference
-        run: |
-          bash tools/apf/fetch_apf.sh
-          python3 tools/apf/fetch_diagnostic_reference.py --download
+      - name: Fetch the pinned APF template
+        run: python3 tools/apf/fetch_diagnostic_reference.py --download
       - name: Stage the project (seed ${{ matrix.seed }})
         env:
-          FLAGS: ${{ github.event.inputs.flags }}
+          FLAGS: ${{ needs.validate.outputs.flags }}
           SEED: ${{ matrix.seed }}
         run: |
-          if ! [[ "$FLAGS" =~ ^[a-z0-9\ -]*$ ]]; then echo "::error::unexpected characters in flags"; exit 1; fi
           read -ra extra <<< "$FLAGS"
-          python3 -I tools/pocket/prepare_ps1_project.py --output Pocket/build/ps1 --seed "$SEED" "${extra[@]}"
+          # The workflow's own arguments come last, so that flags cannot replace them.
+          python3 -I tools/pocket/prepare_ps1_project.py "${extra[@]}" --output Pocket/build/ps1 --seed "$SEED"
       - name: Compile
         run: |
           set -o pipefail
@@ -126,6 +140,8 @@ jobs:
       - name: Timing check
         id: sta
         if: ${{ always() }}
+        env:
+          SEED: ${{ matrix.seed }}
         run: |
           set -o pipefail
           cd Pocket/build/ps1
@@ -134,7 +150,7 @@ jobs:
           cp output_files/ap_core.sta.summary output_files/ap_core.fit.summary "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
           gzip -c output_files/ap_core.map.rpt > "$GITHUB_WORKSPACE/out/ap_core.map.rpt.gz" || true  # size per module
           gzip -c output_files/ap_core.fit.rpt > "$GITHUB_WORKSPACE/out/ap_core.fit.rpt.gz" || true
-          echo ${{ matrix.seed }} > "$GITHUB_WORKSPACE/out/seed.txt"
+          echo "$SEED" > "$GITHUB_WORKSPACE/out/seed.txt"
           set +e
           python3 "$GITHUB_WORKSPACE/tools/pocket/check_sta.py" output_files | tee "$GITHUB_WORKSPACE/out/closure.txt"
           rc=$?
@@ -144,13 +160,13 @@ jobs:
             cp output_files/ap_core.rbf "$GITHUB_WORKSPACE/out/"
           elif [ $rc -eq 1 ]; then
             echo "closed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::seed ${{ matrix.seed }} has negative setup slack"
+            echo "::warning::seed $SEED has negative slack"
           else
             echo "closed=unknown" >> "$GITHUB_OUTPUT"
-            echo "::warning::seed ${{ matrix.seed }}: STA summary missing or unparseable, inspect artifacts"
+            echo "::warning::seed $SEED: STA summary missing or unparseable, inspect artifacts"
             cp output_files/ap_core.rbf "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: ${{ always() }}
         with:
           name: fit-${{ matrix.seed }}-closed-${{ steps.sta.outputs.closed }}
@@ -166,8 +182,10 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           pattern: fit-*
           path: fits
@@ -181,13 +199,16 @@ jobs:
           ls -R fits || true
           python3 tools/pocket/pick_best_seed.py fits
       - name: Convert and assemble the Pocket package
+        env:
+          BEST_DIR: ${{ steps.pick.outputs.best_dir }}
+          BEST_SEED: ${{ steps.pick.outputs.best_seed }}
         run: |
-          python3 tools/pocket/convert_rbf_r.py "${{ steps.pick.outputs.best_dir }}/ap_core.rbf" /tmp/pkg/bitstream.rbf_r
-          cp -r Pocket/dist /tmp/pkgroot
+          python3 tools/pocket/convert_rbf_r.py "$BEST_DIR/ap_core.rbf" /tmp/pkg/bitstream.rbf_r
+          cp -R Pocket/dist /tmp/pkgroot
           mkdir -p /tmp/pkgroot/Cores/pgate1.PlayStation
           cp /tmp/pkg/bitstream.rbf_r /tmp/pkgroot/Cores/pgate1.PlayStation/bitstream.rbf_r
-          cd /tmp/pkgroot && zip -r "$GITHUB_WORKSPACE/pgate1.PlayStation-${{ github.sha }}-seed${{ steps.pick.outputs.best_seed }}.zip" .
-      - uses: actions/upload-artifact@v4
+          cd /tmp/pkgroot && zip -r "$GITHUB_WORKSPACE/pgate1.PlayStation-$GITHUB_SHA-seed$BEST_SEED.zip" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: pocket-ps1-core-${{ github.sha }}
           path: pgate1.PlayStation-*.zip

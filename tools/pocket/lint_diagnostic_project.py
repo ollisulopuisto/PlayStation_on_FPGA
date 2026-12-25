@@ -57,7 +57,7 @@ def main() -> int:
         return 2
     project = args.project.resolve()
     try:
-        version = run('Verilator version', [verilator, '--version'])
+        run('Verilator version', [verilator, '--version'])
         # Reuse the canonical read-only manifest/QSF audit before elaboration.
         run('Prepared-project input audit',
             [sys.executable, str(AUDITOR), str(project)], cwd=ROOT)
