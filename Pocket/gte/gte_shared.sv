@@ -251,8 +251,8 @@ module gte_shared (
     always @(posedge m_clock or posedge p_reset) if (p_reset) s1_go <= 0; else s1_go <= go;
 
     // ---- stage 2 ----------------------------------------------------------------------------------
-    wire signed [44:0] s1 = 45'(t) + (r_n1 ? -45'(p1) : 45'(p1));
-    wire signed [44:0] s2 = 45'($signed(s1[43:0])) + (r_n2 ? -45'(p2) : 45'(p2));
+    wire signed [44:0] s1 = 45'(t) + (r_n1 ? -(45'(p1)) : 45'(p1));
+    wire signed [44:0] s2 = 45'($signed(s1[43:0])) + (r_n2 ? -(45'(p2)) : 45'(p2));
     wire signed [44:0] s3 = 45'($signed(s2[43:0])) + 45'(p3);
     assign sum = s3[43:0];
     wire over  = (!s1[44] && s1[43]) || (!s2[44] && s2[43]) || (!s3[44] && s3[43]);

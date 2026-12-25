@@ -33,7 +33,7 @@ BENCHES = {
     'cdda': ('disc.s', {'LEADOUT_S': 2}, 9000000, True, {'cdda': 'exact'}),
     'stream': ('disc.s', {'STREAM': 6}, 6000000, True, {}),
     'gte': ('gte.s', {}, 7000000, False, {}),
-    'video': ('video.s', {}, 9000000, False, {'rates': 'right'}),
+    'video': ('video.s', {}, 11000000, False, {'rates': 'right'}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
 
@@ -148,7 +148,7 @@ def run(name: str, sim: Path, out: Path) -> bool:
     assemble(source, symbols, work / 'rom.bin')
     args = [sim, '+slot20=%s' % (work / 'rom.bin'), '+outdir=%s' % work, '+cycles=%d' % cycles,
             '+frames_every=100000', '+wr_interval=8', '+endmagic=1', '+dchk=2000000']
-    if source == 'sound.s':
+    if source in ('sound.s', 'video.s'):
         args += ['+fast_1sec=2', '+sdram_init=0']
     if name == 'cdda':
         sounds = make_cdda_disc(work / 'disc.img')

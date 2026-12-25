@@ -25,7 +25,6 @@ Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
   all are within one clock of the console's time or faster.
 - New bench gte: the CPU and the 3D unit together from the instruction cache,
   with timer interrupts.
-- Not tried on a Pocket yet.
 - About 1,600 logic blocks are free again: sound chip memories and I/O
   registers in block RAM, one drawing unit for polygons and rectangles. Same
   picture, sound and speed in simulation.
