@@ -892,6 +892,78 @@
       "why": "The DMA to sound RAM did not wait for the second halfword of a word to be taken before it offered the next one, so a halfword was lost when the memory was busy.",
       "old": "\t\tstate st6 par{\n",
       "new": "\t\tstate st6 if(^spu_dma_write_keep){ // T31\n"
+    },
+    {
+      "id": "T40",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "The console's CDP (0x14) and DCPL (0x29) commands were missing and stopped the core. Both are the tail of NCDS: enter its states later.",
+      "old": "\tinstrin RTPS, RTPT, MVMVA, DPCS, DPCT, INTPL, SQR, NCS, NCT, NCDS, NCDT, NCCS, NCCT, CC, NCLIP, AVSZ3, AVSZ4, OP, GPF, GPL;\n",
+      "new": "\tinstrin RTPS, RTPT, MVMVA, DPCS, DPCT, INTPL, SQR, NCS, NCT, NCDS, NCDT, NCCS, NCCT, CC, NCLIP, AVSZ3, AVSZ4, OP, GPF, GPL, CDP, DCPL;\n"
+    },
+    {
+      "id": "T40.2",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\tstage_name NCD_stg { task ncds(); task ncdt(); }\n",
+      "new": "\tstage_name NCD_stg { task ncds(); task ncdt(); task cdp(); task dcpl(); }\n"
+    },
+    {
+      "id": "T40.3",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\tinstruct NCDT generate NCD_stg.ncdt();\n\tinstruct NCCS generate NCC_stg.nccs();\n",
+      "new": "\tinstruct NCDT generate NCD_stg.ncdt();\n\tinstruct CDP generate NCD_stg.cdp(); // T40\n\tinstruct DCPL generate NCD_stg.dcpl();\n\tinstruct NCCS generate NCC_stg.nccs();\n"
+    },
+    {
+      "id": "T40.4",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\tNCD_stg.ncds | NCD_stg.ncdt |\n",
+      "new": "\t\tNCD_stg.ncds | NCD_stg.ncdt | NCD_stg.cdp | NCD_stg.dcpl |\n"
+    },
+    {
+      "id": "T40.5",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\t\tncd_st := 0;\n\t\t\tgoto st_vset;\n",
+      "new": "\t\t\tncd_st := NCD_stg.dcpl || NCD_stg.cdp; // T40: CDP skips the light matrix, DCPL the colour matrix too\n\t\t\tany{\n\t\t\t\tNCD_stg.cdp : goto st_mac1_2;\n\t\t\t\tNCD_stg.dcpl : goto st_mac_3;\n\t\t\t\telse : goto st_vset;\n\t\t\t}\n"
+    },
+    {
+      "id": "T40.6",
+      "file": "GeometryTransformationEngine.sflp",
+      "upstream_sha256": "8f76e98856b12b195038d26e09b439ea24d0856664bebc9e673d683f2248e161",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\t\tif(NCD_stg.ncds | (ncd_v==2)){\n\t\t\t\tgenerate MACtoIR.do(0b1);\n",
+      "new": "\t\t\tif(^NCD_stg.ncdt | (ncd_v==2)){\n\t\t\t\tgenerate MACtoIR.do(op<10>);\n"
+    },
+    {
+      "id": "T40",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "Decode CDP and DCPL; keep the mode bits of a running GTE command.",
+      "old": "\t\tgte_op := ex_opcode;\n",
+      "new": "\t\tif(op==0x12) gte_op := ex_opcode; // T40: a running command keeps its own mode bits\n"
+    },
+    {
+      "id": "T40.2",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "See T40.",
+      "old": "\t\t\t\t\t\tfunct==0x3F : gte.NCCT();\n\t\t\t\t\t\telse : par{\n",
+      "new": "\t\t\t\t\t\tfunct==0x3F : gte.NCCT();\n\t\t\t\t\t\tfunct==0x14 : gte.CDP(); // T40\n\t\t\t\t\t\tfunct==0x29 : gte.DCPL();\n\t\t\t\t\t\telse : par{\n"
     }
   ],
   "options": [

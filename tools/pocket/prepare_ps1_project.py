@@ -261,6 +261,8 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
                                                 sfl / 'SoundProcessingUnit.sflp'),
                    'R3000A.sflp': ((sfl / 'R3000A.sflp').read_bytes(), sfl / 'R3000A.sflp'),
                    'Timer.sflp': ((sfl / 'Timer.sflp').read_bytes(), sfl / 'Timer.sflp'),
+                   'GeometryTransformationEngine.sflp': ((sfl / 'GeometryTransformationEngine.sflp').read_bytes(),
+                                                         sfl / 'GeometryTransformationEngine.sflp'),
                    'DMA_GPU.sflp': ((sfl / 'DMA_GPU.sflp').read_bytes(), sfl / 'DMA_GPU.sflp')}
         applied, inputs = [], {}
         for name, (raw, out) in targets.items():
