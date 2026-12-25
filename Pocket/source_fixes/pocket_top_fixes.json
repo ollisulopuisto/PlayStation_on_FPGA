@@ -1711,6 +1711,213 @@
       "why": "See T51.",
       "old": "\t\t\t\t\t\tDmaCHCR_6 := cpu_Dout;\n",
       "new": "\t\t\t\t\t\tchcr_6 := cpu_Dout<24>;\n"
+    },
+    {
+      "id": "T52",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "Area: a textured polygon shows the texel alone, so its u and v use the interpolators of red and green, and the two short edges, never used on the same line, share one set of registers. A polygon more than 1023 lines tall, which the console does not draw, is garbage in another way than before, and a textured polygon with bit 9 (dither) of its texture page set now shows its texture instead of the colours.",
+      "old": "// texture 8.9(¼)\n#define TMULS 9\n",
+      "new": "// T52: a textured polygon takes no colour, so u and v use the interpolators of r and g\n// texture 8.9(¼)\n"
+    },
+    {
+      "id": "T52.2",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\treg x1<11>, y1<11>, r1<8>, g1<8>, b1<8>, u1<8>, v1<8>;\n\treg x2<11>, y2<11>, r2<8>, g2<8>, b2<8>, u2<8>, v2<8>;\n\treg x3<11>, y3<11>, r3<8>, g3<8>, b3<8>, u3<8>, v3<8>;\n",
+      "new": "\treg x1<11>, y1<11>, r1<8>, g1<8>, b1<8>;\n\treg x2<11>, y2<11>, r2<8>, g2<8>, b2<8>;\n\treg x3<11>, y3<11>, r3<8>, g3<8>, b3<8>;\n"
+    },
+    {
+      "id": "T52.3",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\tmul_s18s16 multu, multv;\n\n\treg sy<11>, ey<11>;\n\treg sx<11>, ex<11>;\n\treg dr<8+CMULS>, dg<8+CMULS>, db<8+CMULS>;\n\treg vr<8+CMULS>, vg<8+CMULS>, vb<8+CMULS>;\n\treg du<8+TMULS>, dv<8+TMULS>;\n\treg vu<8+TMULS>, vv<8+TMULS>;\n",
+      "new": "\n\treg ey<11>;\n\treg sx<11>, ex<11>;\n\treg dr<8+CMULS>, dg<8+CMULS>, db<8+CMULS>;\n\treg vr<8+CMULS>, vg<8+CMULS>, vb<8+CMULS>;\n"
+    },
+    {
+      "id": "T52.4",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\tsel s1_y1<11>, s1_x1<11>, s1_c1<24>, s1_u1<8>, s1_v1<8>;\n\t\tsel s1_y2<11>, s1_x2<11>, s1_c2<24>, s1_u2<8>, s1_v2<8>;\n\t\tif(cmp12.gt(py1, py2).result){ // y1 > y2\n\t\t\ts1_y1 = py2; s1_y2 = py1;\n\t\t\ts1_x1 = px2; s1_x2 = px1;\n\t\t\ts1_c1 = pc2; s1_c2 = pc1;\n\t\t\ts1_u1 = pu2; s1_u2 = pu1;\n\t\t\ts1_v1 = pv2; s1_v2 = pv1;\n",
+      "new": "\t\tsel c1<24>, c2<24>, c3<24>; // T52\n\t\tif(f_texture){\n\t\t\tc1 = 8#0b0 || pv1 || pu1;\n\t\t\tc2 = 8#0b0 || pv2 || pu2;\n\t\t\tc3 = 8#0b0 || pv3 || pu3;\n\t\t}\n\t\telse{\n\t\t\tc1 = pc1;\n\t\t\tc2 = pc2;\n\t\t\tc3 = pc3;\n\t\t}\n\t\tsel s1_y1<11>, s1_x1<11>, s1_c1<24>;\n\t\tsel s1_y2<11>, s1_x2<11>, s1_c2<24>;\n\t\tif(cmp12.gt(py1, py2).result){ // y1 > y2\n\t\t\ts1_y1 = py2; s1_y2 = py1;\n\t\t\ts1_x1 = px2; s1_x2 = px1;\n\t\t\ts1_c1 = c2; s1_c2 = c1;\n"
+    },
+    {
+      "id": "T52.5",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\ts1_c1 = pc1; s1_c2 = pc2;\n\t\t\ts1_u1 = pu1; s1_u2 = pu2;\n\t\t\ts1_v1 = pv1; s1_v2 = pv2;\n\t\t}\n\n\t\tsel s2_y1<11>, s2_x1<11>, s2_c1<24>, s2_u1<8>, s2_v1<8>;\n\t\tsel s2_y3<11>, s2_x3<11>, s2_c3<24>, s2_u3<8>, s2_v3<8>;\n\t\tif(cmp13.gt(s1_y1, py3).result){ // y1 > y3\n\t\t\ts2_y1 = py3; s2_y3 = s1_y1;\n\t\t\ts2_x1 = px3; s2_x3 = s1_x1;\n\t\t\ts2_c1 = pc3; s2_c3 = s1_c1;\n\t\t\ts2_u1 = pu3; s2_u3 = s1_u1;\n\t\t\ts2_v1 = pv3; s2_v3 = s1_v1;\n",
+      "new": "\t\t\ts1_c1 = c1; s1_c2 = c2;\n\t\t}\n\n\t\tsel s2_y1<11>, s2_x1<11>, s2_c1<24>;\n\t\tsel s2_y3<11>, s2_x3<11>, s2_c3<24>;\n\t\tif(cmp13.gt(s1_y1, py3).result){ // y1 > y3\n\t\t\ts2_y1 = py3; s2_y3 = s1_y1;\n\t\t\ts2_x1 = px3; s2_x3 = s1_x1;\n\t\t\ts2_c1 = c3; s2_c3 = s1_c1;\n"
+    },
+    {
+      "id": "T52.6",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\ts2_c1 = s1_c1; s2_c3 = pc3;\n\t\t\ts2_u1 = s1_u1; s2_u3 = pu3;\n\t\t\ts2_v1 = s1_v1; s2_v3 = pv3;\n\t\t}\n\n\t\tsel sd_y1<11>, sd_x1<11>, sd_c1<24>, sd_u1<8>, sd_v1<8>;\n\t\tsel sd_y2<11>, sd_x2<11>, sd_c2<24>, sd_u2<8>, sd_v2<8>;\n\t\tsel sd_y3<11>, sd_x3<11>, sd_c3<24>, sd_u3<8>, sd_v3<8>;\n",
+      "new": "\t\t\ts2_c1 = s1_c1; s2_c3 = c3;\n\t\t}\n\n\t\tsel sd_y1<11>, sd_x1<11>, sd_c1<24>;\n\t\tsel sd_y2<11>, sd_x2<11>, sd_c2<24>;\n\t\tsel sd_y3<11>, sd_x3<11>, sd_c3<24>;\n"
+    },
+    {
+      "id": "T52.7",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tsd_u2 = s2_u3; sd_u3 = s1_u2;\n\t\t\tsd_v2 = s2_v3; sd_v3 = s1_v2;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.8",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tsd_u2 = s1_u2; sd_u3 = s2_u3;\n\t\t\tsd_v2 = s1_v2; sd_v3 = s2_v3;\n\t\t}\n\t\tsd_y1 = s2_y1; sd_x1 = s2_x1; sd_c1 = s2_c1; sd_u1 = s2_u1; sd_v1 = s2_v1;\n\n\t\tx1 := sd_x1; y1 := sd_y1; b1 := sd_c1<23:16>; g1 := sd_c1<15:8>; r1 := sd_c1<7:0>; u1 := sd_u1; v1 := sd_v1;\n\t\tx2 := sd_x2; y2 := sd_y2; b2 := sd_c2<23:16>; g2 := sd_c2<15:8>; r2 := sd_c2<7:0>; u2 := sd_u2; v2 := sd_v2;\n\t\tx3 := sd_x3; y3 := sd_y3; b3 := sd_c3<23:16>; g3 := sd_c3<15:8>; r3 := sd_c3<7:0>; u3 := sd_u3; v3 := sd_v3;\n\n\t\tsy := sd_y1;\n",
+      "new": "\t\t}\n\t\tsd_y1 = s2_y1; sd_x1 = s2_x1; sd_c1 = s2_c1;\n\n\t\tx1 := sd_x1; y1 := sd_y1; b1 := sd_c1<23:16>; g1 := sd_c1<15:8>; r1 := sd_c1<7:0>;\n\t\tx2 := sd_x2; y2 := sd_y2; b2 := sd_c2<23:16>; g2 := sd_c2<15:8>; r2 := sd_c2<7:0>;\n\t\tx3 := sd_x3; y3 := sd_y3; b3 := sd_c3<23:16>; g3 := sd_c3<15:8>; r3 := sd_c3<7:0>;\n\n\t\ty := sd_y1;\n"
+    },
+    {
+      "id": "T52.9",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\tu = vu<16:9>;\n\tv = vv<16:9>;\n\n\tif(f_dither){ // Dither tpage<9>==0b1\n",
+      "new": "\tu = vr<CMULS+7:CMULS>;\n\tv = vg<CMULS+7:CMULS>;\n\n\tif(f_dither & ^f_texture){ // Dither tpage<9>==0b1\n"
+    },
+    {
+      "id": "T52.10",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tvu += du << 1;\n\t\t\tvv += dv << 1;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.11",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tvu += du;\n\t\t\tvv += dv;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.12",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\t\t(sy<10> & ey<10>) // y < 0\n",
+      "new": "\t\t\t\t(y<10> & ey<10>) // y < 0\n"
+    },
+    {
+      "id": "T52.13",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\ty := sy;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.14",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\treg_wr x12<26>, x13<26>, x23<26>;\n\treg_wr dx12<26>, dx13<26>, dx23<26>;\n\treg_wr r12<8+CMULS>, g12<8+CMULS>, b12<8+CMULS>;\n\treg_wr r13<8+CMULS>, g13<8+CMULS>, b13<8+CMULS>;\n\treg_wr r23<8+CMULS>, g23<8+CMULS>, b23<8+CMULS>;\n\treg_wr dr12<8+CMULS>, dg12<8+CMULS>, db12<8+CMULS>;\n\treg_wr dr13<8+CMULS>, dg13<8+CMULS>, db13<8+CMULS>;\n\treg_wr dr23<8+CMULS>, dg23<8+CMULS>, db23<8+CMULS>;\n\treg_wr u12<8+TMULS>, v12<8+TMULS>;\n\treg_wr u13<8+TMULS>, v13<8+TMULS>;\n\treg_wr u23<8+TMULS>, v23<8+TMULS>;\n\treg_wr du12<8+TMULS>, dv12<8+TMULS>;\n\treg_wr du13<8+TMULS>, dv13<8+TMULS>;\n\treg_wr du23<8+TMULS>, dv23<8+TMULS>;\n",
+      "new": "\t// T52: the two short edges are never used on the same line, so they share the registers xs..bs\n\treg_wr xs<26>, x13<26>;\n\treg_wr dx12<26>, dx13<26>, dx23<26>;\n\treg_wr rs<8+CMULS>, gs<8+CMULS>, bs<8+CMULS>;\n\treg_wr r13<8+CMULS>, g13<8+CMULS>, b13<8+CMULS>;\n\treg_wr dr12<8+CMULS>, dg12<8+CMULS>, db12<8+CMULS>;\n\treg_wr dr13<8+CMULS>, dg13<8+CMULS>, db13<8+CMULS>;\n\treg_wr dr23<8+CMULS>, dg23<8+CMULS>, db23<8+CMULS>;\n\n\t// start of a short edge: the first one at y1, or the second one (after the last line of the first, y2)\n\tinstrself edge_start(es_x, es_r, es_g, es_b);\n\tsel es_x<11>, es_r<8>, es_g<8>, es_b<8>;\n\tinstruct edge_start par{\n\t\txs := es_x || 15#0b0;\n\t\trs := es_r || CMULS#0b0;\n\t\tgs := es_g || CMULS#0b0;\n\t\tbs := es_b || CMULS#0b0;\n\t}\n\tsel edge_last;\n\tedge_last = upper & (y==y2);\n"
+    },
+    {
+      "id": "T52.15",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\t// 0b0||<8>||<TMULS> * <16> = <33>\n\t\t\tdu12 := multu.con(((0b0||u2)-(0b0||u1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv12 := multv.con(((0b0||v2)-(0b0||v1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.16",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tdu13 := multu.con(((0b0||u3)-(0b0||u1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv13 := multv.con(((0b0||v3)-(0b0||v1))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.17",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tdu23 := multu.con(((0b0||u3)-(0b0||u2))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv23 := multv.con(((0b0||v3)-(0b0||v2))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\n\t\t\tx12 := x1 || 15#0b0;\n\t\t\tx13 := x1 || 15#0b0;\n\t\t\tx23 := x2 || 15#0b0;\n\n\t\t\tr12 := r1 || CMULS#0b0;\n\t\t\tg12 := g1 || CMULS#0b0;\n\t\t\tb12 := b1 || CMULS#0b0;\n\t\t\tr13 := r1 || CMULS#0b0;\n\t\t\tg13 := g1 || CMULS#0b0;\n\t\t\tb13 := b1 || CMULS#0b0;\n\t\t\tr23 := r2 || CMULS#0b0;\n\t\t\tg23 := g2 || CMULS#0b0;\n\t\t\tb23 := b2 || CMULS#0b0;\n\n\t\t\tu12 := u1 || TMULS#0b0;\n\t\t\tv12 := v1 || TMULS#0b0;\n\t\t\tu13 := u1 || TMULS#0b0;\n\t\t\tv13 := v1 || TMULS#0b0;\n\t\t\tu23 := u2 || TMULS#0b0;\n\t\t\tv23 := v2 || TMULS#0b0;\n",
+      "new": "\n\t\t\tif(upper) edge_start(x1, r1, g1, b1);\n\t\t\telse edge_start(x2, r2, g2, b2); // y1==y2\n\t\t\tx13 := x1 || 15#0b0;\n\t\t\tr13 := r1 || CMULS#0b0;\n\t\t\tg13 := g1 || CMULS#0b0;\n\t\t\tb13 := b1 || CMULS#0b0;\n"
+    },
+    {
+      "id": "T52.18",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tif(eval){ // ¶ÉÊ\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\ts = x12<25:15>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\ts = x23<25:15>;\n\t\t\t\t}\n\t\t\t\te = x13<25:15>;\n\t\t\t}\n\t\t\telse{ // EÉÊ\n\t\t\t\ts = x13<25:15>;\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\te = x12<25:15>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\te = x23<25:15>;\n\t\t\t\t}\n",
+      "new": "\t\t\tif(eval){ // convex to the left\n\t\t\t\ts = xs<25:15>;\n\t\t\t\te = x13<25:15>;\n\t\t\t}\n\t\t\telse{\n\t\t\t\ts = x13<25:15>;\n\t\t\t\te = xs<25:15>;\n"
+    },
+    {
+      "id": "T52.19",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\t\tex := 640;\n\t\t\t\tfinish;\n",
+      "new": "\t\t\t\tex := 640;\n\t\t\t\tif(edge_last) edge_start(x2, r2, g2, b2);\n\t\t\t\tfinish;\n"
+    },
+    {
+      "id": "T52.20",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tsel sr<8>, sg<8>, sb<8>, su<8>, sv<8>;\n\t\t\tsel er<8>, eg<8>, eb<8>, eu<8>, ev<8>;\n\t\t\tif(eval){ // ¶ÉÊ\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\tsr = r12<CMULS+7:CMULS>; sg = g12<CMULS+7:CMULS>; sb = b12<CMULS+7:CMULS>;\n\t\t\t\t\tsu = u12<TMULS+7:TMULS>; sv = v12<TMULS+7:TMULS>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\tsr = r23<CMULS+7:CMULS>; sg = g23<CMULS+7:CMULS>; sb = b23<CMULS+7:CMULS>;\n\t\t\t\t\tsu = u23<TMULS+7:TMULS>; sv = v23<TMULS+7:TMULS>;\n\t\t\t\t}\n\t\t\t\ter = r13<CMULS+7:CMULS>; eg = g13<CMULS+7:CMULS>; eb = b13<CMULS+7:CMULS>;\n\t\t\t\teu = u13<TMULS+7:TMULS>; ev = v13<TMULS+7:TMULS>;\n\t\t\t}\n\t\t\telse{ // EÉÊ\n\t\t\t\tsr = r13<CMULS+7:CMULS>; sg = g13<CMULS+7:CMULS>; sb = b13<CMULS+7:CMULS>;\n\t\t\t\tsu = u13<TMULS+7:TMULS>; sv = v13<TMULS+7:TMULS>;\n\t\t\t\tif(upper){ // ã\n\t\t\t\t\ter = r12<CMULS+7:CMULS>; eg = g12<CMULS+7:CMULS>; eb = b12<CMULS+7:CMULS>;\n\t\t\t\t\teu = u12<TMULS+7:TMULS>; ev = v12<TMULS+7:TMULS>;\n\t\t\t\t}\n\t\t\t\telse{ // º\n\t\t\t\t\ter = r23<CMULS+7:CMULS>; eg = g23<CMULS+7:CMULS>; eb = b23<CMULS+7:CMULS>;\n\t\t\t\t\teu = u23<TMULS+7:TMULS>; ev = v23<TMULS+7:TMULS>;\n\t\t\t\t}\n",
+      "new": "\t\t\tsel sr<8>, sg<8>, sb<8>;\n\t\t\tsel er<8>, eg<8>, eb<8>;\n\t\t\tif(eval){ // convex to the left\n\t\t\t\tsr = rs<CMULS+7:CMULS>; sg = gs<CMULS+7:CMULS>; sb = bs<CMULS+7:CMULS>;\n\t\t\t\ter = r13<CMULS+7:CMULS>; eg = g13<CMULS+7:CMULS>; eb = b13<CMULS+7:CMULS>;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tsr = r13<CMULS+7:CMULS>; sg = g13<CMULS+7:CMULS>; sb = b13<CMULS+7:CMULS>;\n\t\t\t\ter = rs<CMULS+7:CMULS>; eg = gs<CMULS+7:CMULS>; eb = bs<CMULS+7:CMULS>;\n"
+    },
+    {
+      "id": "T52.21",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tdu := multu.con(((0b0||eu)-(0b0||su))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n\t\t\tdv := multv.con(((0b0||ev)-(0b0||sv))||TMULS#0b0, inv_t.dout).dout<8+TMULS+14:15>;\n",
+      "new": ""
+    },
+    {
+      "id": "T52.22",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tvu := su || TMULS#0b0;\n\t\t\tvv := sv || TMULS#0b0;\n\n\t\t\tif(upper){ // ã\n\t\t\t\tx12 += dx12;\n\t\t\t\tr12 += dr12;\n\t\t\t\tg12 += dg12;\n\t\t\t\tb12 += db12;\n\t\t\t\tu12 += du12;\n\t\t\t\tv12 += dv12;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tx23 += dx23;\n\t\t\t\tr23 += dr23;\n\t\t\t\tg23 += dg23;\n\t\t\t\tb23 += db23;\n\t\t\t\tu23 += du23;\n\t\t\t\tv23 += dv23;\n",
+      "new": "\t\t\tif(edge_last) edge_start(x2, r2, g2, b2);\n\t\t\telse{\n\t\t\t\tsel dx<26>, der<8+CMULS>, deg<8+CMULS>, deb<8+CMULS>;\n\t\t\t\tif(upper){ dx = dx12; der = dr12; deg = dg12; deb = db12; }\n\t\t\t\telse{ dx = dx23; der = dr23; deg = dg23; deb = db23; }\n\t\t\t\txs += dx;\n\t\t\t\trs += der;\n\t\t\t\tgs += deg;\n\t\t\t\tbs += deb;\n"
+    },
+    {
+      "id": "T52.23",
+      "file": "drawPoly.sflp",
+      "upstream_sha256": "82bbcee8d5bc6e853e709b7698e30296ef27871b1486bbdcccd92fe8ccef0f75",
+      "class": "B",
+      "why": "See T52.",
+      "old": "\t\t\tu13 += du13;\n\t\t\tv13 += dv13;\n",
+      "new": ""
     }
   ],
   "options": [
