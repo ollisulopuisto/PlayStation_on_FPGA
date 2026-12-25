@@ -15,12 +15,12 @@ module tb_cdrom_tracks;
     wire [31:0] file_adrs;
     reg file_ack = 0;
     reg [7:0] file_data = 0;
-    integer due = 0, sector_time = 60000;
+    integer drain = 0, due = 0, sector_time = 30000;
     CDROM_controller dut(.p_reset(rst), .m_clock(clk), .io_adrs(adrs), .Read(rd), .io_dout(dout), .io_din(din),
         .Write(wr), .running(running), .run33(1'b1), .interrupt_out(), .file_adrs(file_adrs),
         .file_read_req(file_read_req), .file_preload(), .file_ack(file_ack), .file_data(file_data), .file_error(1'b0),
         .dma_read_req(1'b0), .dma_read_Dout(), .sw_cdrom_ctrl(2'b00), .halt_code(halt_code), .dbg(), .dbg_in(16'd0),
-        .dbg_irq(), .dbg32(), .xa_full(1'b0), .xa_due(due == 0), .xa_wr(xa_wr), .xa_data(xa_data), .xa_sec(xa_sec),
+        .dbg_irq(), .dbg32(), .xa_full(1'b0), .xa_empty(drain == 0), .xa_due(due == 0), .xa_wr(xa_wr), .xa_data(xa_data), .xa_sec(xa_sec),
         .xa_flush(xa_flush), .xa_start(xa_start), .cdda(cdda), .xa_coding(), .xa_double(), .xa_muted(),
         .xa_ll(), .xa_lr(), .xa_rl(), .xa_rr());
 
@@ -54,6 +54,7 @@ module tb_cdrom_tracks;
         else if (due != 0) due <= due - 1;
         freeze <= running ? freeze + 1 : 0;
         if (freeze > 40000) $fatal(1, "the CPU is held for ever");
+        drain <= xa_flush ? 0 : xa_wr && cdda ? 9000 : drain != 0 ? drain - 1 : 0; // the sound that is still to be played
         if (xa_flush) begin pcm_bytes <= 0; end
         else if (xa_wr && cdda) begin
             if (xa_data !== disc(pcm_next)) $fatal(1, "audio byte %0d is %h, not %h", pcm_next, xa_data, disc(pcm_next));
@@ -106,13 +107,13 @@ module tb_cdrom_tracks;
             write(1, c);
         end
     endtask
-    // takes the sector that INT1 announced: four bytes from its start, in the 2048-byte format
-    task sector_is(input [31:0] s, input integer line);
+    // takes the sector that INT1 announced, in the 2048-byte format; a whole one overlaps the loading of the next
+    task sector_is(input [31:0] s, input integer count, input integer line);
         integer i;
         begin
             write(0, 0); write(3, 0); write(3, 8'h80);
-            for (i = 0; i < 4; i = i + 1) begin
-                read(2);
+            for (i = 0; i < count; i = i + 1) begin
+                read(2); if (count > 4) repeat (8) @(negedge clk);
                 if (value !== disc(s * 2352 + 24 + i))
                     $fatal(1, "step %0d: byte %0d of sector %0d is %h, not %h", line, i, s, value, disc(s * 2352 + 24 + i));
             end
@@ -132,10 +133,10 @@ module tb_cdrom_tracks;
         command(14, 1, 8'h80); expect_irq(3, 4); ack;
         command(2, 3, 24'h000205); expect_irq(3, 5); ack;
         command(6, 0, 0); expect_irq(3, 6); ack;
-        for (i = 0; i < 4; i = i + 1) begin expect_irq(1, 10 + i); ack; sector_is(5 + i, 10 + i); end
+        for (i = 0; i < 4; i = i + 1) begin expect_irq(1, 10 + i); ack; sector_is(5 + i, 2048, 10 + i); end
         // one command after the other while sectors are being loaded
-        for (i = 0; i < 40; i = i + 1) begin
-            repeat ((i * 997) % 7000) @(negedge clk);
+        for (i = 0; i < 24; i = i + 1) begin
+            repeat ((i * 1997) % 7000) @(negedge clk);
             read(3);
             if (value[2:0] == 1) ack;
             command(1, 0, 0);
@@ -149,7 +150,7 @@ module tb_cdrom_tracks;
         ack; expect_irq(2, 7); ack;
         command(2, 3, 24'h000212); expect_irq(3, 20); ack;
         command(6, 0, 0); expect_irq(3, 21); ack;
-        expect_irq(1, 22); ack; sector_is(12, 22);
+        expect_irq(1, 22); ack; sector_is(12, 4, 22);
         command(9, 0, 0); expect_irq(3, 23); ack; expect_irq(2, 24); ack;
         command(17, 0, 0); expect_irq(3, 25);
         read(1); if (value !== 1) $fatal(1, "GetlocP: track %h", value);
@@ -168,7 +169,7 @@ module tb_cdrom_tracks;
             command(3, 1, 8'h02); expect_irq(3, 33); ack;
             expect_irq(1, 34); answer(64'h82_02_01_00_02_20_00_00, 8, 34); ack;
             expect_irq(1, 35); answer(64'h82_02_01_00_80_10_00_00, 8, 35); ack;
-            expect_irq(4, 36); answer(8'h02, 1, 36); ack;
+            expect_irq(4, 36); if (drain != 0) $fatal(1, "the end of the track came before the end of its sound"); answer(8'h02, 1, 36); ack;
             if (pcm_next != 35 * 2352) $fatal(1, "track 2 ended at byte %0d", pcm_next);
             // from track 2 through track 3 to the end of the disc
             command(14, 1, 8'h00); expect_irq(3, 40); ack;
@@ -186,7 +187,7 @@ module tb_cdrom_tracks;
             command(9, 0, 0); expect_irq(3, 52); ack; expect_irq(2, 53); ack;
             command(2, 3, 24'h000207); expect_irq(3, 54); ack;
             command(6, 0, 0); expect_irq(3, 55); ack;
-            for (i = 0; i < 3; i = i + 1) begin expect_irq(1, 56 + i); ack; sector_is(7 + i, 56 + i); end
+            for (i = 0; i < 3; i = i + 1) begin expect_irq(1, 56 + i); ack; sector_is(7 + i, 4, 56 + i); end
         end else begin
             // an image without a list: Play answers and stays silent
             sector_time = 6000;

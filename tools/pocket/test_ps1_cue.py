@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Tests of ps1_cue.py with small made-up discs."""
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import ps1_cue as cue
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ps1_cue as cue  # noqa: E402
 
 S = cue.SECTOR
 
@@ -73,4 +75,5 @@ class Convert(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()
+    if unittest.main(exit=False).result.wasSuccessful():
+        print('PASS ps1_cue')

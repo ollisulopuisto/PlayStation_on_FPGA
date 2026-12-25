@@ -894,40 +894,13 @@
       "new": "\t\tstate st6 if(^spu_dma_write_keep){ // T31\n"
     },
     {
-      "id": "T33",
-      "file": "ram_8x2352.sflp",
-      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
-      "class": "B",
-      "why": "Second sector buffer: the CPU keeps running while a sector is loaded (see T32 in CDROM_controller.sflp).",
-      "old": "\tinput adrs<12>, din<8>;\n\toutput dout<8>;\n\tinstrin read(adrs), write(adrs, din);\n\n\tmem ram2k[2048]<8>;\n\tinstrself ram2k_write(ram2k_adrs, ram2k_din);\n\tsel ram2k_adrs<11>, ram2k_din<8>;\n\tinstrself ram2k_read(ram2k_adrs);\n\treg ram2k_dout<8>;\n\n\tmem ram512[512]<8>;\n\tinstrself ram512_write(ram512_adrs, ram512_din);\n\tsel ram512_adrs<9>, ram512_din<8>;\n",
-      "new": "\tinput adrs<13>, din<8>;\n\toutput dout<8>;\n\tinstrin read(adrs), write(adrs, din);\n\n\tmem ram2k[4096]<8>;\n\tinstrself ram2k_write(ram2k_adrs, ram2k_din);\n\tsel ram2k_adrs<12>, ram2k_din<8>;\n\tinstrself ram2k_read(ram2k_adrs);\n\treg ram2k_dout<8>;\n\n\tmem ram512[1024]<8>;\n\tinstrself ram512_write(ram512_adrs, ram512_din);\n\tsel ram512_adrs<10>, ram512_din<8>;\n"
-    },
-    {
-      "id": "T33.2",
-      "file": "ram_8x2352.sflp",
-      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
-      "class": "B",
-      "why": "See T33.",
-      "old": "\t\tadrs<11>==0b0 : ram2k_write(adrs<10:0>, din);\n\t\telse : ram512_write(adrs<8:0>, din);\n",
-      "new": "\t\tadrs<11>==0b0 : ram2k_write(adrs<12> || adrs<10:0>, din);\n\t\telse : ram512_write(adrs<12> || adrs<8:0>, din);\n"
-    },
-    {
-      "id": "T33.3",
-      "file": "ram_8x2352.sflp",
-      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
-      "class": "B",
-      "why": "See T33.",
-      "old": "\t\t\tadrs<11>==0b0 : ram2k_read(adrs<10:0>);\n\t\t\telse : ram512_read(adrs<8:0>);\n",
-      "new": "\t\t\tadrs<11>==0b0 : ram2k_read(adrs<12> || adrs<10:0>);\n\t\t\telse : ram512_read(adrs<12> || adrs<8:0>);\n"
-    },
-    {
       "id": "T32",
       "file": "PlayStation_core.sflp",
       "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
       "class": "B",
-      "why": "CD audio tracks: a track list in sector 0 (tools/pocket/ps1_cue.py), Play by track or place, GetTN, GetTD, GetlocP, position reports, autopause; the sound goes through the XA ring.",
+      "why": "See T32 in CDROM_controller.sflp: CD audio goes to the XA ring; no bogus sound interrupt when it stops.",
       "old": "\tcdr.xa_due = xa.sec_due;\n\txa.coding = cdr.xa_coding;\n",
-      "new": "\tcdr.xa_due = xa.sec_due;\n\txa.pcm = cdr.cdda; // T32\n\txa.coding = cdr.xa_coding;\n"
+      "new": "\tcdr.xa_due = xa.sec_due;\n\tcdr.xa_empty = xa.empty;\n\txa.pcm = cdr.cdda; // T32\n\txa.coding = cdr.xa_coding;\n"
     },
     {
       "id": "T32.2",
@@ -937,6 +910,33 @@
       "why": "See T32.",
       "old": "\t}\n\tinstruct cdr.interrupt_out_stopcdda par{\n\t\tIREG |= 0x0200;\n",
       "new": ""
+    },
+    {
+      "id": "T33",
+      "file": "ram_8x2352.sflp",
+      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
+      "class": "B",
+      "why": "Two sectors, with separate read and write addresses: the CPU keeps running while a sector is loaded (see T32 in CDROM_controller.sflp).",
+      "old": "\tinput adrs<12>, din<8>;\n\toutput dout<8>;\n\tinstrin read(adrs), write(adrs, din);\n\n\tmem ram2k[2048]<8>;\n\tinstrself ram2k_write(ram2k_adrs, ram2k_din);\n\tsel ram2k_adrs<11>, ram2k_din<8>;\n\tinstrself ram2k_read(ram2k_adrs);\n\treg ram2k_dout<8>;\n\n\tmem ram512[512]<8>;\n\tinstrself ram512_write(ram512_adrs, ram512_din);\n\tsel ram512_adrs<9>, ram512_din<8>;\n",
+      "new": "\tinput adrs<13>, wadrs<13>, din<8>; // T33: reads and writes at the same time\n\toutput dout<8>;\n\tinstrin read(adrs), write(wadrs, din);\n\n\tmem ram2k[4096]<8>;\n\tinstrself ram2k_write(ram2k_wadrs, ram2k_din);\n\tsel ram2k_adrs<12>, ram2k_wadrs<12>, ram2k_din<8>;\n\tinstrself ram2k_read(ram2k_adrs);\n\treg ram2k_dout<8>;\n\n\tmem ram512[1024]<8>;\n\tinstrself ram512_write(ram512_wadrs, ram512_din);\n\tsel ram512_adrs<10>, ram512_wadrs<10>, ram512_din<8>;\n"
+    },
+    {
+      "id": "T33.2",
+      "file": "ram_8x2352.sflp",
+      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
+      "class": "B",
+      "why": "See T33.",
+      "old": "\tinstruct ram2k_write ram2k[ram2k_adrs] := ram2k_din;\n\tinstruct ram2k_read ram2k_dout := ram2k[ram2k_adrs];\n\tinstruct ram512_write ram512[ram512_adrs] := ram512_din;\n\tinstruct ram512_read ram512_dout := ram512[ram512_adrs];\n\n\tinstruct write any{\n\t\tadrs<11>==0b0 : ram2k_write(adrs<10:0>, din);\n\t\telse : ram512_write(adrs<8:0>, din);\n",
+      "new": "\tinstruct ram2k_write ram2k[ram2k_wadrs] := ram2k_din;\n\tinstruct ram2k_read ram2k_dout := ram2k[ram2k_adrs];\n\tinstruct ram512_write ram512[ram512_wadrs] := ram512_din;\n\tinstruct ram512_read ram512_dout := ram512[ram512_adrs];\n\n\tinstruct write any{\n\t\twadrs<11>==0b0 : ram2k_write(wadrs<12> || wadrs<10:0>, din);\n\t\telse : ram512_write(wadrs<12> || wadrs<8:0>, din);\n"
+    },
+    {
+      "id": "T33.3",
+      "file": "ram_8x2352.sflp",
+      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
+      "class": "B",
+      "why": "See T33.",
+      "old": "\t\t\tadrs<11>==0b0 : ram2k_read(adrs<10:0>);\n\t\t\telse : ram512_read(adrs<8:0>);\n",
+      "new": "\t\t\tadrs<11>==0b0 : ram2k_read(adrs<12> || adrs<10:0>);\n\t\t\telse : ram512_read(adrs<12> || adrs<8:0>);\n"
     },
     {
       "id": "T32",
@@ -989,8 +989,8 @@
       "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
       "class": "B",
       "why": "See T32.",
-      "old": "\treg_wr xa_on, xa_lost;\n",
-      "new": "\treg_wr xa_on;\n\toutput cdda; // T32: an audio track plays\n\treg_wr cdda_on;\n\tcdda = cdda_on;\n"
+      "old": "\tinput xa_full, xa_due;\n\treg_wr xa_on, xa_lost;\n",
+      "new": "\tinput xa_full, xa_due, xa_empty;\n\treg_wr xa_on;\n\toutput cdda; // T32: an audio track plays\n\treg_wr cdda_on;\n\tcdda = cdda_on;\n"
     },
     {
       "id": "T32.7",
@@ -1278,7 +1278,7 @@
       "class": "B",
       "why": "See T32.",
       "old": "\n\t\t\tgenerate FindCurTrack.do();\n\t\t\tgoto st3;\n\t\t}\n\t\tstate st3 if(^FindCurTrack.do){\n\t\t\tgenerate ReadTrack.do();\n\t\t\tTrackChanged := 0b0;\n\t\t\tgoto st4;\n\t\t}\n\t\tstate st4 if(^ReadTrack.do){\n\t\t\tif(^Play){\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st5;\n\t\t}\n\t\tstate st5 par{\n\t\t\tif(\t(SetSectorPlay[0]==SetSectorEnd[0]) &\n\t\t\t\t(SetSectorPlay[1]==SetSectorEnd[1]) &\n\t\t\t\t(SetSectorPlay[2]==SetSectorEnd[2])\t){\n\t\t\t\tStopCdda(0b1);\n\t\t\t\tTrackChanged := 0b1;\n\t\t\t}\n\n\t\t\tif((Irq==0) & (Stat==0) & Mode<2> & Mode<1>){\n\t\t\t\tgenerate cdrPlayInterrupt_Autopause.do();\n\t\t\t}\n\t\t\tgoto st6;\n\t\t}\n\t\tstate st6 if(^cdrPlayInterrupt_Autopause.do){\n\t\t\tif(^Play){\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tif(SetSectorPlay[2]==(75-1)){ // f\n\t\t\t\t\tSetSectorPlay[2] := 0;\n\t\t\t\t\tif(SetSectorPlay[1]==(60-1)){ // s\n\t\t\t\t\t\tSetSectorPlay[1] := 0;\n\t\t\t\t\t\tSetSectorPlay[0]++; // m\n\t\t\t\t\t}\n\t\t\t\t\telse SetSectorPlay[1]++;\n\t\t\t\t}\n\t\t\t\telse SetSectorPlay[2]++;\n\n\t\t\t\t// CDRMISC_INT(cdReadTime);\n\t\t\t\tgenerate play_interrupt_wait.do(0x006E400 >> 1, 0b1);\n\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t}\n\t}\n\n\tstage cdrPlayInterrupt_Autopause {\n\t\tif(Mode<1> & TrackChanged){\n\t\t\tStat := 4;\n\t\t\tif((0x04 & Reg2)!=0){\n\t\t\t\tinterrupt_out();\n\t\t\t}\n\t\t\tStopCdda(0b1);\n\t\t\tfinish;\n\t\t}\n\t\telse{\n\t\t\tif(Mode<2>){\n\t\t\t\tResult[0] := StatP;\n\t\t\t\tResult[1] := 0;//subq_Track;\n\t\t\t\tResult[2] := 0;//subq_Index;\n\n\t\t\t//\tif(subq_Absolute[2]<4>){\n\t\t\t//\t\tResult[3] := 0;//subq_Relative[0];\n\t\t\t//\t\tResult[4] := /*subq_Relative[1] |*/ 0x80;\n\t\t\t//\t\tResult[5] := 0;//subq_Relative[2];\n\t\t\t//\t}\n\t\t\t//\telse{\n\t\t\t\t\tResult[3] := 0;//subq_Absolute[0];\n\t\t\t\t\tResult[4] := 0;//subq_Absolute[1];\n\t\t\t\t\tResult[5] := 0;//subq_Absolute[2];\n\t\t\t//\t}\n\n\t\t\t\tResult[6] := 0x00;\n\t\t\t\tResult[7] := 0x00;\n\n\t\t\t\tResultReady := 0b1;\n\t\t\t\tStat := 1;//DataReady;\n\n\t\t\t\tSetResultSize(8);\n\t\t\t\t//setIrq();\n\t\t\t\tif((0x01 & Reg2)!=0){\n\t\t\t\t\tinterrupt_out();\n\t\t\t\t}\n\t\t\t}\n",
-      "new": "\t\t\ttoc_stale := 0b1;\n\t\t\tgoto st3;\n\t\t}\n\t\tstate st3 par{ // its head, for GetlocL and GetlocP\n\t\t\tgenerate ReadTrack.do();\n\t\t\tgoto st4;\n\t\t}\n\t\tstate st4 if(^ReadTrack.do){\n\t\t\tgoto st1;\n\t\t\tfinish;\n\t\t}\n\n\t\t// T32: Play\n\t\tstate st5 par{\n\t\t\talt{\n\t\t\t\ttoc_stale : par{ // GetTD replaced the entry\n\t\t\t\t\tgenerate FindCurTrack.do(1, 0b1);\n\t\t\t\t\ttoc_stale := 0b0;\n\t\t\t\t\tgoto st6;\n\t\t\t\t}\n\t\t\t\tpast_end & ^Mode<1> & (toc_n!=numtracks) : par{ // on to the next track\n\t\t\t\t\tgenerate FindCurTrack.do(toc_n, 0b1);\n\t\t\t\t\tgoto st6;\n\t\t\t\t}\n\t\t\t\tpast_end & ((Irq!=0) | (Stat!=0)) : goto st9;\n\t\t\t\tpast_end : par{ // the end of the track with autopause, or of the disc\n\t\t\t\t\tStat := 4;\n\t\t\t\t\tSetResultSize(1);\n\t\t\t\t\tResult[0] := StatP & 0x7F;\n\t\t\t\t\tStopCdda(0b1);\n\t\t\t\t\tif((0x04 & Reg2)!=0) interrupt_out();\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\t(cdda_on & xa_full) | (^cdda_on & ^xa_due) : goto st9;\n\t\t\t\telse : par{\n\t\t\t\t\txa_sec();\n\t\t\t\t\tgenerate ReadTrack.do();\n\t\t\t\t\tgoto st7;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st6 if(^FindCurTrack.do){\n\t\t\tcdda_on := toc<21>;\n\t\t\tgoto st5;\n\t\t}\n\t\tstate st7 par{\n\t\t\tif(ReadTrack.do) bg_play();\n\t\t\telse goto st8;\n\t\t}\n\t\tstate st8 par{ // the CPU stops; a register access that has begun ends\n\t\t\treg_wr play_settle<4>;\n\t\t\tplay_settle++;\n\t\t\treport := Mode<2> & (loc_f<3:0>==0); // every tenth frame:\n\t\t\treport_rel := loc_f<4>; // the time on the disc, or in the track\n\t\t\tif(/&play_settle){\n\t\t\t\talt{\n\t\t\t\t\t^Play : par{\n\t\t\t\t\t\tgoto st1;\n\t\t\t\t\t\tfinish;\n\t\t\t\t\t}\n\t\t\t\t\tcdrInterrupt.do : goto st7;\n\t\t\t\t\telse : par{\n\t\t\t\t\t\tnext_sector();\n\t\t\t\t\t\tif(report & (Irq==0) & (Stat==0)) goto st10;\n\t\t\t\t\t\telse goto st9;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st10 par{\n\t\t\tSetResultSize(8);\n\t\t\tloc_rel = report_rel;\n\t\t\tResult[0] := StatP;\n\t\t\tResult[2] := 0x01;\n\t\t\tResult[3] := loc_m;\n\t\t\tResult[4] := report_rel || loc_s<6:0>;\n\t\t\tResult[5] := loc_f;\n\t\t\tResult[6] := 0x00;\n\t\t\tResult[7] := 0x00;\n\t\t\tStat := 1;//DataReady;\n\t\t\tif((0x01 & Reg2)!=0) interrupt_out();\n\t\t\tgoto st11;\n\t\t}\n\t\tstate st11 par{\n\t\t\tloc_track = 0b1;\n\t\t\tResult[1] := loc_m;\n\t\t\tgoto st9;\n\t\t}\n\t\tstate st9 par{\n\t\t\tgenerate play_interrupt_wait.do(0x0000100, 0b1);\n\t\t\tgoto st1;\n"
+      "new": "\t\t\ttoc_stale := 0b1;\n\t\t\tgoto st3;\n\t\t}\n\t\tstate st3 par{ // its head, for GetlocL and GetlocP\n\t\t\tgenerate ReadTrack.do();\n\t\t\tgoto st4;\n\t\t}\n\t\tstate st4 if(^ReadTrack.do){\n\t\t\tgoto st1;\n\t\t\tfinish;\n\t\t}\n\n\t\t// T32: Play\n\t\tstate st5 par{\n\t\t\talt{\n\t\t\t\ttoc_stale : par{ // GetTD replaced the entry\n\t\t\t\t\tgenerate FindCurTrack.do(1, 0b1);\n\t\t\t\t\ttoc_stale := 0b0;\n\t\t\t\t\tgoto st6;\n\t\t\t\t}\n\t\t\t\tpast_end & ^Mode<1> & (toc_n!=numtracks) : par{ // on to the next track\n\t\t\t\t\tgenerate FindCurTrack.do(toc_n, 0b1);\n\t\t\t\t\tgoto st6;\n\t\t\t\t}\n\t\t\t\tpast_end & ((Irq!=0) | (Stat!=0) | ^xa_empty) : goto st9; // its sound comes first\n\t\t\t\tpast_end : par{ // the end of the track with autopause, or of the disc\n\t\t\t\t\tStat := 4;\n\t\t\t\t\tSetResultSize(1);\n\t\t\t\t\tResult[0] := StatP & 0x7F;\n\t\t\t\t\tStopCdda(0b1);\n\t\t\t\t\tif((0x04 & Reg2)!=0) interrupt_out();\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\t(cdda_on & xa_full) | (^cdda_on & ^xa_due) : goto st9;\n\t\t\t\telse : par{\n\t\t\t\t\txa_sec();\n\t\t\t\t\tgenerate ReadTrack.do();\n\t\t\t\t\tgoto st7;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st6 if(^FindCurTrack.do){\n\t\t\tcdda_on := toc<21>;\n\t\t\tgoto st5;\n\t\t}\n\t\tstate st7 par{\n\t\t\tif(ReadTrack.do) bg_play();\n\t\t\telse goto st8;\n\t\t}\n\t\tstate st8 par{ // the CPU stops; a register access that has begun ends\n\t\t\treg_wr play_settle<4>;\n\t\t\tplay_settle++;\n\t\t\treport := Mode<2> & (loc_f<3:0>==0); // every tenth frame:\n\t\t\treport_rel := loc_f<4>; // the time on the disc, or in the track\n\t\t\tif(/&play_settle){\n\t\t\t\talt{\n\t\t\t\t\t^Play : par{\n\t\t\t\t\t\tgoto st1;\n\t\t\t\t\t\tfinish;\n\t\t\t\t\t}\n\t\t\t\t\tcdrInterrupt.do : goto st7;\n\t\t\t\t\telse : par{\n\t\t\t\t\t\tnext_sector();\n\t\t\t\t\t\tif(report & (Irq==0) & (Stat==0)) goto st10;\n\t\t\t\t\t\telse goto st9;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st10 par{\n\t\t\tSetResultSize(8);\n\t\t\tloc_rel = report_rel;\n\t\t\tResult[0] := StatP;\n\t\t\tResult[2] := 0x01;\n\t\t\tResult[3] := loc_m;\n\t\t\tResult[4] := report_rel || loc_s<6:0>;\n\t\t\tResult[5] := loc_f;\n\t\t\tResult[6] := 0x00;\n\t\t\tResult[7] := 0x00;\n\t\t\tStat := 1;//DataReady;\n\t\t\tif((0x01 & Reg2)!=0) interrupt_out();\n\t\t\tgoto st11;\n\t\t}\n\t\tstate st11 par{\n\t\t\tloc_track = 0b1;\n\t\t\tResult[1] := loc_m;\n\t\t\tgoto st9;\n\t\t}\n\t\tstate st9 par{\n\t\t\tgenerate play_interrupt_wait.do(0x0000100, 0b1);\n\t\t\tgoto st1;\n"
     },
     {
       "id": "T32.39",
@@ -1889,7 +1889,7 @@
     },
     {
       "file": "sfl/xa_audio.h",
-      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput pcm;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
+      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput pcm;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, empty, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
     }
   ],
   "copied_inputs": [

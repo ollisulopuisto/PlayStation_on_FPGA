@@ -15,6 +15,7 @@ module xa_audio (
     input  wire        pcm,                      // CD audio; change it only with a flush
     input  wire [7:0]  coding, wdata,
     output wire        full,                     // no room for another sector
+    output wire        empty,                    // everything has been played
     input  wire        sec_start, sec_double,    // pacing of the drive: a sector is taken; double speed
     output wire        sec_due,                  // the next one is due
     input  wire        muted, cd_on,
@@ -34,6 +35,7 @@ module xa_audio (
     logic [7:0]  q;
     wire  [5:0]  used = wg - rg;
     assign full = used >= 6'd45;
+    assign empty = used == 6'd0;
     always @(posedge m_clock) begin
         if (wr && (wen || pcm)) ring[{wg, wofs}] <= wofs == 7'd0 && !pcm ? coding : wdata;
         q <= ring[{rg, rofs}];

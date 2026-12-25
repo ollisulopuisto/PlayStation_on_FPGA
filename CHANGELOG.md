@@ -2,6 +2,23 @@
 
 Changes of this fork, newest first. Upstream is pgate1/PlayStation_on_FPGA.
 
+## [v26.12.25.1] - 2026-12-25
+
+- Games keep running while the disc loads. The CPU used to stand still until a
+  whole sector had come from the SD card. In simulation the disc test takes
+  20 % fewer clocks, and with a slow card (2 ms per block) a streaming test
+  that did not finish in 6 million clocks takes 1.9 million.
+- The disc is read at the console's speed, by the clock on the wall. It slowed
+  down with the CPU before.
+- CD audio tracks play, with volume, position reports, and stop at the end of a
+  track. In simulation the sound equals the disc's, sample for sample.
+  The Pocket loads one file, so a game with audio tracks (CUE and BIN files)
+  must be converted once: `python3 tools/pocket/ps1_cue.py GAME.cue OUT.bin`.
+  Games with one track need nothing.
+- The disc answers how many tracks it has and where they start.
+- Pausing the disc no longer raises a sound interrupt that nobody asked for.
+- Not tried on a Pocket yet.
+
 ## [v26.12.24.4] - 2026-12-24
 
 - Voices and sound uploads no longer go wrong when the memory is busy. The

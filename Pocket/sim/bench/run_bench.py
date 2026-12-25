@@ -52,15 +52,15 @@ def assemble(source: str, symbols: dict, out: Path) -> None:
     out.write_bytes(out.read_bytes().ljust(524288, b'\0'))
 
 
-def make_disc(path: Path) -> int:
-    """64 raw sectors of random data; returns the checksum of the two that DISC=2 reads."""
+def make_disc(path: Path, count: int) -> int:
+    """64 raw sectors of random data; returns the checksum of `count` of them from sector 20 on."""
     rnd, image, h = random.Random(1), bytearray(), 0
     for n in range(64):
         t = n + 150
         head = bytes((v // 10 << 4) | v % 10 for v in (t // 4500, t // 75 % 60, t % 75))
         data = rnd.randbytes(2048)
         image += b'\0' + b'\xff' * 10 + b'\0' + head + b'\2' + bytes((0, 0, 8, 0)) * 2 + data + bytes(280)
-        if n in (20, 21):
+        if 20 <= n < 20 + count:
             for (w,) in struct.iter_unpack('<I', data):
                 h = (h * 3 + w) & 0xffffffff
     path.write_bytes(image)
@@ -155,11 +155,11 @@ def run(name: str, sim: Path, out: Path) -> bool:
         ours = make_xa_disc(work / 'disc.img')
         args += ['+slot40=%s' % (work / 'disc.img'), '+audio=1']
     elif name == 'stream':
-        make_disc(work / 'disc.img')
+        want = {'word2': '%08x' % make_disc(work / 'disc.img', symbols['STREAM'])}
         # 2 ms before each 4 KB block, as from an SD card
         args += ['+slot40=%s' % (work / 'disc.img'), '+slot_delay=148500', '+fast_1sec=2']
     elif disc:
-        want = {'word3': '%08x' % make_disc(work / 'disc.img')}
+        want = {'word3': '%08x' % make_disc(work / 'disc.img', symbols['DISC'])}
         args.append('+slot40=%s' % (work / 'disc.img'))
     log = subprocess.run(args, capture_output=True, text=True).stdout
     (work / 'run.log').write_text(log)

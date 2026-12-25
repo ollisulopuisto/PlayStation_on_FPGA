@@ -103,6 +103,10 @@ for name in cache_d dma_otc cdrom_getid; do
     launch_test "$name" tools/pocket/test_disc_and_dma.sh "$name"
 done
 
+launch_test cdrom_tracks tools/pocket/test_disc_and_dma.sh cdrom_tracks 1
+launch_test cdrom_no_tracks tools/pocket/test_disc_and_dma.sh cdrom_tracks 0
+launch_test ps1_cue python3 -I tools/pocket/test_ps1_cue.py
+
 # XA audio decoder against its reference model.
 launch_test xa_audio Pocket/xa/run_xa_tests.sh
 
