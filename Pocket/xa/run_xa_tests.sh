@@ -4,9 +4,9 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-one() { # name sectors frames attenuators volumes
+one() { # name sectors frames attenuators volumes pcm
     local control=0; if [ "$1" = matrix ]; then control=1; fi   # full, flush and pace: once
-    local params=(SECTORS="$2" FRAMES="$3" CONTROL="$control" ATT="32'h$4" VOL="32'h$5")
+    local params=(SECTORS="$2" FRAMES="$3" CONTROL="$control" PCM="$6" ATT="32'h$4" VOL="32'h$5")
     if command -v verilator > /dev/null; then       # about ten times faster
         verilator --binary --timing -O3 --x-initial 0 -Wno-fatal -Wno-lint -Wno-style --top-module tb_xa_audio \
             "${params[@]/#/-G}" --Mdir "$tmp/$1" "$here/tb_xa_audio.sv" "$here/xa_audio.sv" > "$tmp/$1.build" 2>&1

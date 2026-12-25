@@ -2,7 +2,8 @@
 // xa_audio against the frames of xa_ref.py, plus full/flush/pace. See run_xa_tests.sh.
 `timescale 1ns/1ps
 module tb_xa_audio;
-    parameter SECTORS = 2, FRAMES = 1, CONTROL = 0;
+    parameter SECTORS = 2, FRAMES = 1, CONTROL = 0, PCM = 0;
+    localparam LINES = PCM != 0 ? 2353 : 2305;   // coding byte and the sector
     parameter [31:0] ATT = 32'h80000080, VOL = 32'h7fff7fff;
     reg clk = 0; always #12.5 clk = ~clk;
     reg rst = 1, start = 0, wr = 0, flush = 0, sec = 0, muted = 0;
@@ -10,22 +11,22 @@ module tb_xa_audio;
     wire signed [15:0] l, r; wire tick, full, due;
     reg run33 = 0; reg [15:0] acc33 = 0;
     always @(posedge clk) {run33, acc33} <= {1'b0, acc33} + 17'd55491;   // 33.8688 / 40
-    xa_audio dut (.p_reset(rst), .m_clock(clk), .run33(run33), .start(start), .coding(coding), .wr(wr), .wdata(d),
+    xa_audio dut (.p_reset(rst), .m_clock(clk), .run33(run33), .start(start), .pcm(PCM != 0), .coding(coding), .wr(wr), .wdata(d),
         .flush(flush), .full(full), .sec_start(sec), .sec_double(1'b1), .sec_due(due), .muted(muted), .cd_on(1'b1),
         .att_ll(ATT[31:24]), .att_lr(ATT[23:16]), .att_rl(ATT[15:8]), .att_rr(ATT[7:0]),
         .vol_l(VOL[31:16]), .vol_r(VOL[15:0]), .out_l(l), .out_r(r), .tick44(tick),
         .cap_req(creq), .cap_ch(cch), .cap_data(), .cap_ack(creq && &wcnt));
     wire creq, cch; reg [4:0] wcnt = 0;          // the sound RAM is busy for up to 31 clocks
     always @(posedge clk) wcnt <= wcnt + 5'd1;
-    reg [7:0] sdat [0:2305*SECTORS-1]; reg [31:0] want [0:FRAMES-1];
+    reg [7:0] sdat [0:LINES*SECTORS-1]; reg [31:0] want [0:FRAMES-1];
     reg [1023:0] fs, fw;
     integer i, n = 0, bad = 0, t0 = 0, ticks = 0, secs = 0;
     reg check = 0;
     task put(input integer s); begin
-        @(posedge clk) begin coding <= sdat[2305*s]; start <= 1; end
+        @(posedge clk) begin coding <= sdat[LINES*s]; start <= PCM == 0; end
         @(posedge clk) start <= 0;
-        for (i = 1; i < 2305; i = i + 1) begin
-            @(posedge clk) begin d <= sdat[2305*s + i]; wr <= 1; end
+        for (i = 1; i < LINES; i = i + 1) begin
+            @(posedge clk) begin d <= sdat[LINES*s + i]; wr <= 1; end
             @(posedge clk) wr <= 0;
         end
     end endtask

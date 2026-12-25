@@ -243,25 +243,11 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
         # 2. upstream Pocket top from git HEAD and board-level view_ram_ctrl, patched copies
         (sfl / 'Pocket').mkdir()
         targets = {'Pocket/core.sflp': (git_head('Pocket/core.sflp'), sfl / 'Pocket/core.sflp'),
-                   'Pocket/core_top.v': (git_head('Pocket/core_top.v'), stage / 'core/core_top.v'),
-                   'view_ram_ctrl.sflp': ((sfl / 'view_ram_ctrl.sflp').read_bytes(), sfl / 'view_ram_ctrl.sflp'),
-                   'DDS_50to33868800.sflp': ((sfl / 'DDS_50to33868800.sflp').read_bytes(),
-                                             sfl / 'DDS_50to33868800.sflp'),
-                   'VGA_ctrl.sflp': ((sfl / 'VGA_ctrl.sflp').read_bytes(), sfl / 'VGA_ctrl.sflp'),
-                   'PlayStation_core.sflp': ((sfl / 'PlayStation_core.sflp').read_bytes(),
-                                             sfl / 'PlayStation_core.sflp'),
-                   'DMA_SPU.sflp': ((sfl / 'DMA_SPU.sflp').read_bytes(), sfl / 'DMA_SPU.sflp'),
-                   'GraphicProcessingUnit.sflp': ((sfl / 'GraphicProcessingUnit.sflp').read_bytes(),
-                                                  sfl / 'GraphicProcessingUnit.sflp'),
-                   'drawRect.sflp': ((sfl / 'drawRect.sflp').read_bytes(), sfl / 'drawRect.sflp'),
-                   'drawPoly.sflp': ((sfl / 'drawPoly.sflp').read_bytes(), sfl / 'drawPoly.sflp'),
-                   'Cache_IR.sflp': ((sfl / 'Cache_IR.sflp').read_bytes(), sfl / 'Cache_IR.sflp'),
-                   'CDROM_controller.sflp': ((sfl / 'CDROM_controller.sflp').read_bytes(), sfl / 'CDROM_controller.sflp'),
-                   'SoundProcessingUnit.sflp': ((sfl / 'SoundProcessingUnit.sflp').read_bytes(),
-                                                sfl / 'SoundProcessingUnit.sflp'),
-                   'R3000A.sflp': ((sfl / 'R3000A.sflp').read_bytes(), sfl / 'R3000A.sflp'),
-                   'Timer.sflp': ((sfl / 'Timer.sflp').read_bytes(), sfl / 'Timer.sflp'),
-                   'DMA_GPU.sflp': ((sfl / 'DMA_GPU.sflp').read_bytes(), sfl / 'DMA_GPU.sflp')}
+                   'Pocket/core_top.v': (git_head('Pocket/core_top.v'), stage / 'core/core_top.v')}
+        for name in sorted({f['file'] for f in chosen} - set(targets)):
+            if Path(name).name != name or not (sfl / name).is_file():
+                raise ValueError('fixes for unknown file ' + name)
+            targets[name] = ((sfl / name).read_bytes(), sfl / name)
         applied, inputs = [], {}
         for name, (raw, out) in targets.items():
             fixes = [f for f in chosen if f['file'] == name]
@@ -271,8 +257,6 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
             out.write_bytes(data)
             applied += ids
             inputs[name + (' (git HEAD)' if name.startswith('Pocket/') else ' (prepared copy)')] = sha256(raw)
-        if set(f['file'] for f in chosen) - set(targets):
-            raise ValueError('fixes for unknown files')
 
         # 3. generated interfaces/shims and pinned untracked inputs
         for gen in spec['generated_files']:

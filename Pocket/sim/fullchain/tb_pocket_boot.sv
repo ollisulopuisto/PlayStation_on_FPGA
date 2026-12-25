@@ -20,7 +20,7 @@
 //
 // Plusargs: +slot20=<file> +slot40=<file> +outdir=<dir> +cycles=<core cycles>
 //   +frames_every=<n> +wr_interval=<clk_74a cycles per loader word> +tout_ps=<n>
-//   +status_every=<core cycles> +sdram_init=<0|1: zero or pattern>
+//   +slot_delay=<clk_74a cycles before each disc block> +status_every=<core cycles> +sdram_init=<0|1: zero or pattern>
 //   +stop_on_runaway=<cycles to run after the first runaway PC, 0 = keep going>
 //   +fast_1sec=<1: skip most of the core's one-second start delay after the loader stages; 2: nearly all>
 //   +stuck_cycles=<n: report the waiting state once the PC has not moved for n cycles, 0 = off>
@@ -67,7 +67,7 @@ module tb_pocket_boot;
     string slot20_file, slot40_file, outdir;
     longint max_cycles = 200000000;
     integer frames_every = 30, wr_interval = 12, tout_ps = 7000, status_every = 4000000;
-    integer sdram_init = 1, stop_on_runaway = 2000000, fast_1sec = 1, stuck_cycles = 1000000;
+    integer sdram_init = 1, slot_delay = 0, stop_on_runaway = 2000000, fast_1sec = 1, stuck_cycles = 1000000;
     longint stuck_count = 0;
 
     // ---------------- SDRAM model (32M x 16, CL 3, BL 2) ----------------
@@ -206,6 +206,7 @@ module tb_pocket_boot;
             reg_write(32'hF8001000, 32'h6F6B0002);
             return;
         end
+        if (id[15:0] == 16'h0040) repeat (slot_delay) @(posedge clk_74a); // the SD card's access time
         for (int w = 0; w < nwords; w++) begin
             automatic int b = off + 4 * w;
             if (id[15:0] == 16'h0020)
@@ -523,6 +524,7 @@ module tb_pocket_boot;
         void'($value$plusargs("sdram_init=%d", sdram_init));
         void'($value$plusargs("stop_on_runaway=%d", stop_on_runaway));
         void'($value$plusargs("fast_1sec=%d", fast_1sec));
+        void'($value$plusargs("slot_delay=%d", slot_delay));
         void'($value$plusargs("stuck_cycles=%d", stuck_cycles));
         if (wr_interval < 3) wr_interval = 3;
         t_out = tout_ps / 1000.0; t_rel = 2.5 + (tout_ps - 5000) / 1000.0;

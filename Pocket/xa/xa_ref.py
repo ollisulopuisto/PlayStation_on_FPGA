@@ -73,6 +73,16 @@ def output(sectors, att, vol, raw=False):
         yield (ml, mr) if raw else (mac((ml, vl)), mac((mr, vr)))
 
 
+def pcm_output(data, att, vol, raw=False):
+    """CD audio: 16-bit stereo frames at 44.1 kHz through the same volumes. Whole groups of 32 only."""
+    ll, lr, rl, rr = (a << 7 for a in att)
+    vl, vr = (s16(v) >> 1 for v in vol)
+    for i in range(0, len(data) // 128 * 128, 4):
+        a, b = (s16(int.from_bytes(data[i + n:i + n + 2], 'little')) for n in (0, 2))
+        ml, mr = mac((a, ll), (b, rl)), mac((a, lr), (b, rr))
+        yield (ml, mr) if raw else (mac((ml, vl)), mac((mr, vr)))
+
+
 def sector(rnd, coding, tone=False):
     data = bytearray(rnd.randbytes(2304))
     for g in range(0, 2304, 128):
@@ -88,6 +98,8 @@ CASES = {  # coding bytes, attenuators LL LR RL RR, CD volume left right
     'slow': ([5], (0x80, 0, 0, 0x80), (0x7fff, 0x3000)),
     'stereo8': ([0x11, 1], (0x80, 0, 0, 0x80), (0x7fff, 0x7fff)),
     'mono8': ([0, 0x14], (0x80, 0, 0, 0x80), (0x7fff, 0x7fff)),
+    'pcm': (['pcm'] * 2, (0x80, 0, 0, 0x80), (0x7fff, 0x5000)),
+    'pcmmix': (['pcm'], (0x30, 0x90, 0x55, 0x80), (0x7fff, 0x7fff)),
     'matrix': ([1], (0x40, 0x20, 0xff, 0x33), (0x6000, 0xa000)),
 }
 
@@ -96,13 +108,14 @@ def main() -> None:
     out = Path(sys.argv[1])
     for name, (codings, att, vol) in CASES.items():
         rnd = random.Random(name)
-        sectors = [sector(rnd, c, name != 'mono') for c in codings]
+        pcm = codings[0] == 'pcm'
+        sectors = [(0, rnd.randbytes(2352)) if pcm else sector(rnd, c, name != 'mono') for c in codings]
         (out / (name + '.sectors.hex')).write_text(''.join(
             '%02x\n' % c + ''.join('%02x\n' % b for b in d) for c, d in sectors))
-        want = list(output(sectors, att, vol))
+        want = list(pcm_output(b''.join(d for _, d in sectors), att, vol) if pcm else output(sectors, att, vol))
         (out / (name + '.expect.hex')).write_text(''.join(
             '%04x%04x\n' % (l & 0xffff, r & 0xffff) for l, r in want))
-        print(name, len(sectors), len(want), '%02x%02x%02x%02x' % att, '%04x%04x' % vol)
+        print(name, len(sectors), len(want), '%02x%02x%02x%02x' % att, '%04x%04x' % vol, int(pcm))
 
 
 if __name__ == '__main__':

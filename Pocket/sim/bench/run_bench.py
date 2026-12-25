@@ -19,7 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / 'xa'))
+sys.path[:0] = [str(HERE.parents[1] / 'xa'), str(HERE.parents[2] / 'tools' / 'pocket')]
+import ps1_cue  # noqa: E402
 import xa_ref  # noqa: E402
 # name: source, symbols, clock budget, needs disc, values the RESULT line must show
 BENCHES = {
@@ -29,6 +30,8 @@ BENCHES = {
     'disc': ('gameloop.s', {'DISC': 2}, 12000000, True, {}),
     'sound': ('sound.s', {}, 7000000, False, {}),
     'xa': ('sound.s', {'XA': 1}, 7000000, True, {'word1': '00151719', 'xa': 'exact', 'capture': 'exact'}),
+    'cdda': ('disc.s', {'LEADOUT_S': 2}, 9000000, True, {'cdda': 'exact'}),
+    'stream': ('disc.s', {'STREAM': 6}, 6000000, True, {}),
     'tolerance': ('tolerance.s', {}, 5200000, False, {}),
 }
 
@@ -86,6 +89,31 @@ def make_xa_disc(path: Path) -> list:
     return ours
 
 
+def make_cdda_disc(path: Path) -> list:
+    """Track 1: 9 data sectors, tracks 2 and 3: 3 sectors of audio each. Returns the two sounds that are played."""
+    rnd = random.Random(3)
+    audio = [rnd.randbytes(2352) for _ in range(6)]
+    image = bytearray(9 * 2352) + b''.join(audio)
+    tracks = ps1_cue.track_list([(False, 0, 0), (True, 9, 9), (True, 12, 12)], 15)
+    image[ps1_cue.LIST:ps1_cue.LIST + len(tracks)] = tracks
+    path.write_bytes(image.ljust(64 * 2352, b'\0'))
+    return [b''.join(audio[:3]), b''.join(audio[2:])]
+
+
+def check_cdda(raw: bytes, sounds: list) -> str:
+    """Each sound must appear whole and unbroken, in this order."""
+    got, pos = list(struct.iter_unpack('<ii', raw[:len(raw) // 8 * 8])), 0
+    for k, sound in enumerate(sounds):
+        want = list(xa_ref.pcm_output(sound, (0x80, 0, 0, 0x80), XA_VOLUMES))
+        while pos < len(got) and got[pos] != want[0]:
+            pos += 1
+        wrong = [i for i, w in enumerate(want) if pos + i >= len(got) or got[pos + i] != w]
+        if wrong:
+            return 'sound_%d_wrong_from_%d_of_%d' % (k + 1, wrong[0], len(want))
+        pos += len(want)
+    return 'exact'
+
+
 def check_xa(raw: bytes, ours: list) -> str:
     """The sound must be silence, then the reference decoder's frames, from the first on."""
     got = list(struct.iter_unpack('<ii', raw[:len(raw) // 8 * 8]))
@@ -120,9 +148,16 @@ def run(name: str, sim: Path, out: Path) -> bool:
             '+frames_every=100000', '+wr_interval=8', '+endmagic=1', '+dchk=2000000']
     if source == 'sound.s':
         args += ['+fast_1sec=2', '+sdram_init=0']
-    if name == 'xa':
+    if name == 'cdda':
+        sounds = make_cdda_disc(work / 'disc.img')
+        args += ['+slot40=%s' % (work / 'disc.img'), '+audio=1', '+fast_1sec=2', '+sdram_init=0']
+    elif name == 'xa':
         ours = make_xa_disc(work / 'disc.img')
         args += ['+slot40=%s' % (work / 'disc.img'), '+audio=1']
+    elif name == 'stream':
+        make_disc(work / 'disc.img')
+        # 2 ms before each 4 KB block, as from an SD card
+        args += ['+slot40=%s' % (work / 'disc.img'), '+slot_delay=148500', '+fast_1sec=2']
     elif disc:
         want = {'word3': '%08x' % make_disc(work / 'disc.img')}
         args.append('+slot40=%s' % (work / 'disc.img'))
@@ -140,13 +175,16 @@ def run(name: str, sim: Path, out: Path) -> bool:
     if name == 'xa':
         got['xa'] = check_xa((work / 'audio_in.raw').read_bytes(), ours)
         got['capture'] = check_capture([int(w, 16) for w in (work / 'ram.hex').read_text().split()], ours)
+    if name == 'cdda':
+        got['cdda'] = check_cdda((work / 'audio_in.raw').read_bytes(), sounds)
     bad = ['%s=%s, expected %s' % (k, got.get(k), v) for k, v in want.items() if got.get(k) != v]
     if got['scan'] != got['game']:
         bad.append('%s of %s vertical blanks reached the game' % (got['game'], got['scan']))
     end = dict(re.findall(r'(\w+)=(\w+)', re.search(r'^END .*', log, re.M).group()))
     bad += ['%s=%s' % (k, end[k]) for k in ('sdram_mismatch', 'dropped', 'sdram_model_errors') if end[k] != '0']
     bad += ['stale data-cache words'] if re.search(r'DCHK .*mism=[1-9]', log) else []
-    print('%s %s: %s clocks%s' % ('FAIL' if bad else 'PASS', name, got['cycles'], ''.join('; ' + b for b in bad)))
+    work_done = ', %d rounds of work' % int(got['word1'], 16) if name == 'stream' else ''
+    print('%s %s: %s clocks%s%s' % ('FAIL' if bad else 'PASS', name, got['cycles'], work_done, ''.join('; ' + b for b in bad)))
     return not bad
 
 

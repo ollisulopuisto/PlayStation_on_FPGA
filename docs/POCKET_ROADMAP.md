@@ -348,3 +348,15 @@ Use independent behavioral fixtures to check rounding, sign extension, saturatio
 | M6 | P16: approximately 30 fps with audio in the combined release candidate |
 
 Task IDs remain stable; their numbers do not define execution order. Defer P05/P07 and the audio portion of P11 until M4. Pull forward P11's data-streaming work only if game loading requires it. P12 may precede M2 when fit data justifies it. Independent models can prepare fixtures and isolated blocks concurrently, but one integrator must own shared interfaces and cross-subsystem edits. M4 does not prove future sound will fit: preserve the resource targets above and remeasure the combined design at M6.
+
+## In flight on branch wip/cd-audio (2026-12-25), not finished
+
+- T32 CD audio tracks and T33 loading in the background: written, NOT verified. Do not build or merge yet.
+- `tools/pocket/tests/tb_cdrom_tracks.sv` (disc controller alone) ran into its 90 s limit without a result
+  in both variants: too slow in Icarus, or a hang. It is not in `run_regressions.sh` yet.
+- `disc` bench failed with the first version (GetlocP: `7#2` is sign-extended in SFL); fixed since, not rerun.
+- `cdda` bench failed with the first version: the converter inputs of GetTN/GetTD and a missing load delay slot in
+  `disc.s` are fixed, not rerun.
+- `stream` (6 sectors, 2 ms SD delay): 1,854,374 clocks; the previous core needs more than 6,000,000.
+- `xa` bench and all 8 decoder cases passed with the first version.
+- Not started: compatibility hunt with open test programs, logic savings, workflow and tool hardening.

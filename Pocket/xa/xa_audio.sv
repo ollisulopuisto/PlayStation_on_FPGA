@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
-// XA-ADPCM playback for the Pocket build: ring buffer, decoder, resampler, volumes.
+// XA-ADPCM and CD audio playback for the Pocket build: ring buffer, decoder, resampler, volumes.
 //
 // The disc controller writes the 2,304 audio bytes of a sector (18 groups of 128) as they
 // arrive. Groups are kept undecoded; every 44.1 kHz tick decodes at most one frame, in the
 // order it is played, so 8 KB hold 3.5 sectors. One serial multiply-accumulate unit does
 // all arithmetic (no DSP block): 16 products of 18 clocks, of about 900 clocks per tick.
 // Byte 0 of a group (a copy of byte 4) is replaced by the sector's coding byte.
+// With pcm the ring holds plain 16-bit stereo frames, 32 to a group, and no start is needed.
 // Not done: emphasis, the console's 29-tap resampling filter (linear interpolation here). Reference model: xa_ref.py.
 module xa_audio (
     input  wire        p_reset, m_clock,
     input  wire        run33,                    // 33.8688 MHz enable
     input  wire        start, wr, flush,         // sector start, audio byte, drop everything
+    input  wire        pcm,                      // CD audio; change it only with a flush
     input  wire [7:0]  coding, wdata,
     output wire        full,                     // no room for another sector
     input  wire        sec_start, sec_double,    // pacing of the drive: a sector is taken; double speed
@@ -33,14 +35,14 @@ module xa_audio (
     wire  [5:0]  used = wg - rg;
     assign full = used >= 6'd45;
     always @(posedge m_clock) begin
-        if (wr && wen) ring[{wg, wofs}] <= wofs == 7'd0 ? coding : wdata;
+        if (wr && (wen || pcm)) ring[{wg, wofs}] <= wofs == 7'd0 && !pcm ? coding : wdata;
         q <= ring[{rg, rofs}];
     end
     always @(posedge m_clock) begin
         if (p_reset) begin wg <= '0; wofs <= '0; wen <= 1'b0; end
-        else if (flush) wen <= 1'b0;
+        else if (flush) begin wen <= 1'b0; wofs <= '0; end
         else if (start) begin wen <= 1'b1; wofs <= '0; end
-        else if (wr && wen) begin
+        else if (wr && (wen || pcm)) begin
             wofs <= wofs + 7'd1;
             if (&wofs) wg <= wg + 6'd1;
         end
@@ -77,7 +79,7 @@ module xa_audio (
     wire  [3:0]  wrapped    = next_phase - 4'd7;
     // 8-bit groups have 4 units of whole bytes: unit counts in steps of 2 (mono) or 4 (stereo).
     wire  [3:0]  unit_next  = {1'b0, unit} + (4'd1 << (2'(stereo) + 2'(eight)));
-    always @* case (f)
+    always @* if (pcm) rofs = {smp, f[1:0]}; else case (f)
         3'd0:    rofs = 7'd0;
         3'd1:    rofs = {smp + 5'd4, unit[2:1]};             // before the coding byte is known
         3'd2:    rofs = 7'd4 + (eight ? {5'd0, unit[2:1]} : {4'd0, unit});
@@ -98,7 +100,7 @@ module xa_audio (
     wire         ch    = pc[3:0] >= 4'd3;        // decoding: right channel
     wire  [7:0]  p     = ch ? par_r : par;
     wire  [7:0]  b     = ch ? q : data;
-    wire  [7:0]  top   = eight ? b : {(ch || (!stereo && unit[0])) ? b[7:4] : b[3:0], 4'd0};
+    wire  [7:0]  top   = pcm ? q : eight ? b : {(ch || (!stereo && unit[0])) ? b[7:4] : b[3:0], 4'd0};
     wire  [3:0]  shift = p[3:0] > 4'd12 ? 4'd9 : p[3:0];
     function automatic logic signed [15:0] weight(input logic [2:0] n);
         case (n)
@@ -120,9 +122,9 @@ module xa_audio (
             4'd0, 4'd3: begin kc = 16'sd16384 >>> shift; last = 1'b0; end
             4'd1, 4'd4: begin ra = {1'b0, ch, tog}; kc = c0; last = 1'b0; end
             4'd2, 4'd5: begin ra = {1'b0, ch, ~tog}; kc = c1; wa = {1'b0, ch, ~tog}; end
-            4'd6:  begin ra = {2'b00, ~tog}; kc = weight(3'd7 - phase); last = 1'b0; end
+            4'd6:  begin ra = {2'b00, ~tog}; kc = pcm ? 16'sd16384 : weight(3'd7 - phase); last = pcm; wa = 3'd4; end
             4'd7:  begin ra = {2'b00, tog}; kc = weight(phase); wa = 3'd4; end
-            4'd8:  begin ra = {1'b0, stereo, ~tog}; kc = weight(3'd7 - phase); last = 1'b0; end
+            4'd8:  begin ra = {1'b0, stereo, ~tog}; kc = pcm ? 16'sd16384 : weight(3'd7 - phase); last = pcm; wa = 3'd5; end
             4'd9:  begin ra = {1'b0, stereo, tog}; kc = weight(phase); wa = 3'd5; end
             4'd10: begin ra = 3'd4; kc = {1'b0, att_ll, 7'd0}; last = 1'b0; end
             4'd11: begin ra = 3'd5; kc = {1'b0, att_rl, 7'd0}; wa = 3'd6; end
@@ -132,7 +134,7 @@ module xa_audio (
             default: begin ra = 3'd7; kc = quiet || !cd_on ? 16'sd0 : {vol_r[15], vol_r[15:1]}; end
         endcase
     end
-    wire         nibble_term = pc == 4'd0 || pc == 4'd3;
+    wire         nibble_term = pcm ? pc == 4'd6 || pc == 4'd8 : pc == 4'd0 || pc == 4'd3;
     logic        first;                          // first product of a sum
     wire  signed [15:0] res = acc[32:29] == {4{acc[29]}} ? acc[29:14] : {acc[32], {15{~acc[32]}}};
 
@@ -157,14 +159,16 @@ module xa_audio (
                     else lead <= '0;
                 end
             end
-            STEP: if (!wrapped[3]) begin
+            STEP: if (pcm || !wrapped[3]) begin
                 phase <= wrapped[2:0];
                 if (used == 6'd0) begin playing <= 1'b0; pc <= 4'd14; st <= LOAD; end
                 else st <= FETCH;
             end else begin phase <= next_phase[2:0]; pc <= 4'd6; st <= LOAD; end
             FETCH: begin
-                f <= f + 3'd1;
-                case (f)
+                if (!pcm || !f[0]) f <= f + 3'd1;
+                if (pcm) begin
+                    if (f[0]) begin data <= q; pc <= f[1] ? 4'd8 : 4'd6; st <= LOAD; end
+                end else case (f)
                     3'd1: begin stereo <= q[0]; half <= q[2]; eight <= q[4]; end
                     3'd2: data <= q;
                     3'd3: par <= q;
@@ -173,7 +177,7 @@ module xa_audio (
                 endcase
             end
             LOAD: if (!cap_req || cap_ack) begin
-                m <= nibble_term ? {{17{top[7]}}, top, 8'd0} : {{17{rd[15]}}, rd};
+                m <= nibble_term ? {{17{top[7]}}, top, pcm ? data : 8'd0} : {{17{rd[15]}}, rd};
                 k <= kc; cnt <= 4'd0; st <= MUL;
                 if (first) acc <= 33'sh2000;
             end
@@ -191,6 +195,11 @@ module xa_audio (
                         smp <= '0; unit <= unit_next[2:0];
                         if (unit_next[3] && used != 6'd0) rg <= rg + 6'd1;
                     end else smp <= smp + 5'd1;
+                end
+                if (pcm && pc == 4'd6) begin f <= 3'd2; st <= FETCH; end
+                if (pcm && pc == 4'd8) begin
+                    pc <= 4'd10; smp <= smp + 5'd1;
+                    if (&smp && used != 6'd0) rg <= rg + 6'd1;
                 end
                 if (pc == 4'd14) out_l <= res;
                 if (pc == 4'd15) begin out_r <= res; st <= IDLE; end

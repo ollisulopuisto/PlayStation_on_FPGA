@@ -892,6 +892,420 @@
       "why": "The DMA to sound RAM did not wait for the second halfword of a word to be taken before it offered the next one, so a halfword was lost when the memory was busy.",
       "old": "\t\tstate st6 par{\n",
       "new": "\t\tstate st6 if(^spu_dma_write_keep){ // T31\n"
+    },
+    {
+      "id": "T33",
+      "file": "ram_8x2352.sflp",
+      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
+      "class": "B",
+      "why": "Second sector buffer: the CPU keeps running while a sector is loaded (see T32 in CDROM_controller.sflp).",
+      "old": "\tinput adrs<12>, din<8>;\n\toutput dout<8>;\n\tinstrin read(adrs), write(adrs, din);\n\n\tmem ram2k[2048]<8>;\n\tinstrself ram2k_write(ram2k_adrs, ram2k_din);\n\tsel ram2k_adrs<11>, ram2k_din<8>;\n\tinstrself ram2k_read(ram2k_adrs);\n\treg ram2k_dout<8>;\n\n\tmem ram512[512]<8>;\n\tinstrself ram512_write(ram512_adrs, ram512_din);\n\tsel ram512_adrs<9>, ram512_din<8>;\n",
+      "new": "\tinput adrs<13>, din<8>;\n\toutput dout<8>;\n\tinstrin read(adrs), write(adrs, din);\n\n\tmem ram2k[4096]<8>;\n\tinstrself ram2k_write(ram2k_adrs, ram2k_din);\n\tsel ram2k_adrs<12>, ram2k_din<8>;\n\tinstrself ram2k_read(ram2k_adrs);\n\treg ram2k_dout<8>;\n\n\tmem ram512[1024]<8>;\n\tinstrself ram512_write(ram512_adrs, ram512_din);\n\tsel ram512_adrs<10>, ram512_din<8>;\n"
+    },
+    {
+      "id": "T33.2",
+      "file": "ram_8x2352.sflp",
+      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
+      "class": "B",
+      "why": "See T33.",
+      "old": "\t\tadrs<11>==0b0 : ram2k_write(adrs<10:0>, din);\n\t\telse : ram512_write(adrs<8:0>, din);\n",
+      "new": "\t\tadrs<11>==0b0 : ram2k_write(adrs<12> || adrs<10:0>, din);\n\t\telse : ram512_write(adrs<12> || adrs<8:0>, din);\n"
+    },
+    {
+      "id": "T33.3",
+      "file": "ram_8x2352.sflp",
+      "upstream_sha256": "66306c1b022c006988a35f25653f4a0dc103069fe0b59d92d2f5e9b19792447a",
+      "class": "B",
+      "why": "See T33.",
+      "old": "\t\t\tadrs<11>==0b0 : ram2k_read(adrs<10:0>);\n\t\t\telse : ram512_read(adrs<8:0>);\n",
+      "new": "\t\t\tadrs<11>==0b0 : ram2k_read(adrs<12> || adrs<10:0>);\n\t\t\telse : ram512_read(adrs<12> || adrs<8:0>);\n"
+    },
+    {
+      "id": "T32",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "CD audio tracks: a track list in sector 0 (tools/pocket/ps1_cue.py), Play by track or place, GetTN, GetTD, GetlocP, position reports, autopause; the sound goes through the XA ring.",
+      "old": "\tcdr.xa_due = xa.sec_due;\n\txa.coding = cdr.xa_coding;\n",
+      "new": "\tcdr.xa_due = xa.sec_due;\n\txa.pcm = cdr.cdda; // T32\n\txa.coding = cdr.xa_coding;\n"
+    },
+    {
+      "id": "T32.2",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t}\n\tinstruct cdr.interrupt_out_stopcdda par{\n\t\tIREG |= 0x0200;\n",
+      "new": ""
+    },
+    {
+      "id": "T32",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "CD audio tracks: a track list in sector 0 (tools/pocket/ps1_cue.py), Play by track or place, GetTN, GetTD, GetlocP, position reports, autopause; the sound goes through the XA ring. T33, in the same stages: sectors load while the CPU runs, into a second buffer, at the drive's speed.",
+      "old": "\tinstrout interrupt_out, interrupt_out_stopcdda;\n",
+      "new": "\tinstrout interrupt_out;\n"
+    },
+    {
+      "id": "T32.2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\treg_wr AttenuatorLeftToLeft<8>;\n\tmem ResultTD[4]<8> = {0};\n",
+      "new": ""
+    },
+    {
+      "id": "T32.3",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\tmem SetSectorEnd[4]<8> = {0};\n\treg_wr TrackChanged, FirstSector;\n\n\treg_wr Play, FastForward, FastBackward, Reading;\n\tinstrself StopCdda(stat_stopcdda), StopReading(stat_reading);\n\tsel stat_stopcdda, stat_reading;\n\treg_wr ReadRescheduled;\n",
+      "new": "\n\treg_wr Play, Reading;\n\tinstrself StopCdda(stat_stopcdda), StopReading(stat_reading);\n\tsel stat_stopcdda, stat_reading;\n"
+    },
+    {
+      "id": "T32.4",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\treg_wr CurTrack<8>, File<8>, Channel<8>, Track<8>;\n\tmem ResultTN[4]<8> = {0};\n\n\treg_wr numtracks<8>;\n",
+      "new": "\treg_wr File<8>, Channel<8>;\n\n\t// T32: track list, see tools/pocket/ps1_cue.py. toc holds the entry of track toc_n:\n\t// start m s f, audio (entry 0: number of tracks), end m s f, 7 bits each, binary.\n\treg_wr numtracks<7>, toc_known, toc_stale, toc_n<7>;\n\treg toc<49>, toc_ok;\n\tmem Prev[3]<8> = {0}; // position of the last sector that was read\n"
+    },
+    {
+      "id": "T32.5",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\n\tsel getTD_track<8>, getTD_ret2<8>, getTD_ret1<8>, getTD_ret0<8>;\n\tinstrself getTD(getTD_track);\n",
+      "new": ""
+    },
+    {
+      "id": "T32.6",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\treg_wr xa_on, xa_lost;\n",
+      "new": "\treg_wr xa_on;\n\toutput cdda; // T32: an audio track plays\n\treg_wr cdda_on;\n\tcdda = cdda_on;\n"
+    },
+    {
+      "id": "T32.7",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\txa_double = Mode<7>;\n",
+      "new": "\txa_double = Mode<7> & Reading;\n"
+    },
+    {
+      "id": "T32.8",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\tstage_name FindCurTrack { task do(); }\n\tstage_name ReadTrack { task do(); }\n\tstage_name play_interrupt_wait { task do(play_int_wait_max, play_int_count_rst); }\n\tstage_name cdrPlayInterrupt { task do(); }\n\tstage_name cdrPlayInterrupt_Autopause { task do(); }\n\tstage_name read_interrupt_wait { task do(read_int_wait_max, read_int_count_rst); }\n\tstage_name cdrReadInterrupt { task do(); }\n\tstage_name clear_transbuf { task do(); }\n",
+      "new": "\tstage_name FindCurTrack { task do(toc_req, toc_search); }\n\treg toc_req<7>, toc_search;\n\tstage_name ReadTrack { task do(); }\n\tstage_name play_interrupt_wait { task do(play_int_wait_max, play_int_count_rst); }\n\tstage_name cdrPlayInterrupt { task do(); }\n\tstage_name read_interrupt_wait { task do(read_int_wait_max, read_int_count_rst); }\n\tstage_name cdrReadInterrupt { task do(); }\n"
+    },
+    {
+      "id": "T32.9",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\tCurTrack := 1;\n",
+      "new": ""
+    },
+    {
+      "id": "T32.10",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\tgenerate clear_transbuf.do();\n",
+      "new": ""
+    },
+    {
+      "id": "T32.11",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tResultTD[i] := 0x00; SetSectorPlay[i] := 0x00; SetSector[i] := 0x00; SetSectorEnd[i] := 0x00; ResultTN[i] := 0x00;\n",
+      "new": "\t\t\tSetSectorPlay[i] := 0x00; SetSector[i] := 0x00;\n"
+    },
+    {
+      "id": "T32.12",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\trunning = clear_transbuf.do |\n\t\tcdrInterrupt.do | cdrPlayInterrupt.do | cdrReadInterrupt.do;\n",
+      "new": "\t// T33: the CPU waits for the controller, but not while a sector is loaded\n\tinstrself bg_play, bg_read;\n\trunning = cdrInterrupt.do | (cdrPlayInterrupt.do & ^bg_play) | (cdrReadInterrupt.do & ^bg_read);\n\t// Two sector buffers: the newest whole sector, and the one the CPU reads (chosen when it asks for data).\n\treg_wr newest, read_buf, fresh;\n"
+    },
+    {
+      "id": "T32.13",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\tTransfer.read(transferIndex);\n",
+      "new": "\t\t\t\tTransfer.read(read_buf || transferIndex);\n"
+    },
+    {
+      "id": "T32.14",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\t\tif(io_din<5>){\n\t\t\t\t\t//\tmemcpy(&AttenuatorLeftToLeft, &AttenuatorLeftToLeftT, 4);\n\t\t\t\t\t\tAttenuatorLeftToLeft := AttenuatorLeftToLeftT;\n\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\t;\n"
+    },
+    {
+      "id": "T32.15",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\tif(io_din<7> & (Readed==0b0)){\n\t\t\t\t\tReaded := 0b1;\n",
+      "new": "\t\t\t\tif(^io_din<7>) Readed := 0b0; // T33\n\t\t\t\tif(io_din<7> & (^Readed | fresh)){\n\t\t\t\t\tReaded := 0b1;\n\t\t\t\t\tfresh := 0b0;\n\t\t\t\t\tread_buf := newest;\n"
+    },
+    {
+      "id": "T32.16",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tFastForward := 0b0;\n\t\t\tFastBackward := 0b0;\n\t\t//\tmem->mIREG |= 0x0200;\n\t\t\tinterrupt_out_stopcdda();\n",
+      "new": "\t\t\tcdda_on := 0b0; // T32\n\t\t\txa_flush();\n"
+    },
+    {
+      "id": "T32.17",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tif(xa_play) xa_lost := 0b1;\n",
+      "new": ""
+    },
+    {
+      "id": "T32.18",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\tinstruct getTD par{\n\t\talt{\n\t\t\tgetTD_track==0 : par{\n\t\t\t\tgetTD_ret2 = 0;\n\t\t\t\tgetTD_ret1 = 2;\n\t\t\t\tgetTD_ret0 = 0;\n\t\t\t}\n\t\t\t// numtracks > 0 && track <= numtracks : ;\n\t\t\telse : par{\n\t\t\t\tgetTD_ret2 = 0;\n\t\t\t\tgetTD_ret1 = 2;\n\t\t\t\tgetTD_ret0 = 0;\n\t\t\t}\n\t\t}\n\t}\n\n\treg_wr dma_read_Dout_reg<8>, dma_read_ack_reg;\n\tinstruct dma_read_req par{\n\t\tTransfer.read(transferIndex); // index 0xC©ç ok\n",
+      "new": "\treg_wr dma_read_Dout_reg<8>, dma_read_ack_reg;\n\tinstruct dma_read_req par{\n\t\tTransfer.read(read_buf || transferIndex); // index 0xC©ç ok\n"
+    },
+    {
+      "id": "T32.19",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\tinstrself CdRead, CdPlay;\n",
+      "new": "\t\tinstrself CdRead;\n\t\tsel by_track;\n\t\tby_track = (ParamC!=0) & (Param[0]!=0);\n"
+    },
+    {
+      "id": "T32.20",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tif(Stat!=0){\n\t\t\t\t//CDR_INT(0x100);\n\t\t\t\tgenerate interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st2;\n",
+      "new": "\t\t\talt{ // T33: one of the three at a time, apart from the loading\n\t\t\t\t(cdrPlayInterrupt.do & ^bg_play) | (cdrReadInterrupt.do & ^bg_read) : ;\n\t\t\t\tStat!=0 : par{\n\t\t\t\t\t//CDR_INT(0x100);\n\t\t\t\t\tgenerate interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\telse : goto st2;\n\t\t\t}\n"
+    },
+    {
+      "id": "T32.21",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\tIrq_==3 : par{\n\t\t\t\t\tStopCdda(0b1);\n",
+      "new": "\t\t\t\tIrq_==3 : par{ // CdlPlay, T32: a track, or the place set before, or go on\n\t\t\t\t\tStopCdda(0b0);\n\t\t\t\t\tStopReading(0b0);\n"
+    },
+    {
+      "id": "T32.22",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\t\tgenerate FindCurTrack.do();\n\t\t\t\t\tCdPlay();\n",
+      "new": ""
+    },
+    {
+      "id": "T32.23",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\t\tif(Play){\n\t\t\t\t\t\tgetTD(CurTrack);\n\t\t\t\t\t\tSetSectorPlay[0] := getTD_ret2;//ResultTD[2];\n\t\t\t\t\t\tSetSectorPlay[1] := getTD_ret1;//ResultTD[1];\n\t\t\t\t\t\tSetSectorPlay[2] := getTD_ret0;//ResultTD[0];\n\t\t\t\t\t}\n\n",
+      "new": ""
+    },
+    {
+      "id": "T32.24",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\t\tAddIrqQueue(0x010A /*CdlInit*/, 0x0295800 >> 6);\n\t\t\t\t\tno_busy_error := 0b1;\n",
+      "new": "\t\t\t\t\tAddIrqQueue(0x010A /*CdlInit*/, 0x0295800 >> 6);\n\t\t\t\t\ttoc_known := 0b0; // T32: perhaps another disc\n\t\t\t\t\tno_busy_error := 0b1;\n"
+    },
+    {
+      "id": "T32.25",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\tIrq_==17 : par{ // CdlGetlocP\n\t\t\t\t\tSetResultSize(8);\n\t\t\t\t\t//memcpy(&Result, &subq, 8);\n\t\t\t\t\tsel lp_m<8>, lp_s<8>, lp_rm<8>, lp_rs<8>; // T23: BCD, relative = absolute - 2 s\n\t\t\t\t\tlp_m = Transfer_head[0];\n\t\t\t\t\tlp_s = Transfer_head[1];\n\t\t\t\t\talt{\n\t\t\t\t\t\tlp_s<3:1>!=0 : par{ lp_rs = lp_s - 2; lp_rm = lp_m; }\n\t\t\t\t\t\tlp_s<7:4>!=0 : par{ lp_rs = lp_s - 8; lp_rm = lp_m; }\n\t\t\t\t\t\telse : par{\n\t\t\t\t\t\t\tlp_rs = lp_s + 0x58;\n\t\t\t\t\t\t\tif(lp_m<3:0>==0) lp_rm = lp_m - 7;\n\t\t\t\t\t\t\telse lp_rm = lp_m - 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif((lp_m | lp_s)==0){\n\t\t\t\t\t\tpar(i=0;i<8;i++){\n\t\t\t\t\t\t\tResult[i] := 0;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\telse par{\n\t\t\t\t\t\tResult[0] := 0x01;\n\t\t\t\t\t\tResult[1] := 0x01;\n\t\t\t\t\t\tResult[2] := lp_rm;\n\t\t\t\t\t\tResult[3] := lp_rs;\n\t\t\t\t\t\tResult[4] := Transfer_head[2];\n\t\t\t\t\t\tResult[5] := lp_m;\n\t\t\t\t\t\tResult[6] := lp_s;\n\t\t\t\t\t\tResult[7] := Transfer_head[2];\n\t\t\t\t\t}\n\t\t\t\t//\tif(^Play & ^Reading) Result[1] := 0;\n",
+      "new": "\t\t\t\tIrq_==17 : par{ // CdlGetlocP, T32\n\t\t\t\t\tSetResultSize(8);\n\t\t\t\t\tif(toc_stale){\n\t\t\t\t\t\tgenerate FindCurTrack.do(1, 0b1);\n\t\t\t\t\t\ttoc_stale := 0b0;\n\t\t\t\t\t}\n\t\t\t\t\tgoto st_GetlocP;\n"
+    },
+    {
+      "id": "T32.26",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\tIrq_==19 : par{\n\t\t\t\t\tSetResultSize(3);\n\t\t\t\t\tsel tn0<8>, tn1<8>;\n\t\t\t\t\ttn0 = 1;\n\t\t\t\t\tif(numtracks!=0) tn1 = numtracks;\n\t\t\t\t\telse tn1 = 1;\n\t\t\t\t\tResultTN[0] := tn0;\n\t\t\t\t\tResultTN[1] := tn1;\n\t\t\t\t\tStat := 3;//Acknowledge;\n\t\t\t\t\tResult[1] := itob_0.con(tn0).bcd;\n\t\t\t\t\tResult[2] := itob_1.con(tn1).bcd;\n\t\t\t\t}\n\t\t\t\tIrq_==20 : par{ //CdlGetTD:\n\t\t\t\t\tTrack := btoi_0.con(Param[0]).bin;\n\t\t\t\t\tSetResultSize(4);\n\t\t\t\t\tgetTD(btoi_0.bin);\n\t\t\t\t\tResultTD[2] := getTD_ret2;\n\t\t\t\t\tResultTD[1] := getTD_ret1;\n\t\t\t\t\tResultTD[0] := getTD_ret0;\n\t\t\t\t\tStat := 3;//Acknowledge;\n\t\t\t\t\tResult[0] := StatP;\n\t\t\t\t\tResult[1] := itob_0.con(getTD_ret2).bcd;\n\t\t\t\t\tResult[2] := itob_1.con(getTD_ret1).bcd;\n\t\t\t\t\tResult[3] := itob_2.con(getTD_ret0).bcd;\n",
+      "new": "\t\t\t\t(Irq_==19) | (Irq_==20) : par{ // CdlGetTN, CdlGetTD, T32\n\t\t\t\t\tSetResultSize(3);\n\t\t\t\t\tsel td_track<7>;\n\t\t\t\t\tif(Irq_<2>) td_track = btoi_0.con(Param[0]).bin<6:0>; else td_track = 0;\n\t\t\t\t\tgenerate FindCurTrack.do(td_track, 0b0);\n\t\t\t\t\ttoc_stale := 0b1;\n\t\t\t\t\tgoto st_GetTN;\n"
+    },
+    {
+      "id": "T32.27",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\t\t}\n\n\t\t\t\t\tgenerate FindCurTrack.do();\n",
+      "new": "\t\t\t\t\t}\n\n\t\t\t\t\ttoc_stale := 0b1;\n"
+    },
+    {
+      "id": "T32.28",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tif(^CdPlay & ^CdRead) goto st4;\n\t\t}\n\n\t\t// CDDA read ?\n\t\tstate st_CdPlay if(^FindCurTrack.do){\n\t\t//\tgenerate ReadTrack.do(); // CDDA³ø»test\n\t\t\tgoto st_CdPlay2;\n\t\t}\n\t\tstate st_CdPlay2 if(^ReadTrack.do){\n\t\t\tTrackChanged := 0b0;\n\t\t\tResult[0] := StatP & 0xBF;\n\t\t\tStatP := 0b10 || StatP<5:0>;\n\t\t\tPlay := 0b1;\n\t\t//\tCDRMISC_INT( cdReadTime );\n\t\t\tgenerate play_interrupt_wait.do(0x006E400 >> 1, 0b1);\n",
+      "new": "\t\t\tif(^CdRead & (Irq_!=3) & (Irq_!=17) & (Irq_!=19) & (Irq_!=20)) goto st4;\n\t\t}\n\n\t\t// T32: a sector that is still being loaded is dropped first\n\t\tstate st_CdPlay if(^ReadTrack.do & ^cdrReadInterrupt.do & ^cdrPlayInterrupt.do){\n\t\t\tif(by_track) generate FindCurTrack.do(btoi_0.con(Param[0]).bin<6:0>, 0b0);\n\t\t\telse generate FindCurTrack.do(1, 0b1);\n\t\t\ttoc_stale := 0b0;\n\t\t\txa_flush();\n\t\t\tgoto st_CdPlay2;\n\t\t}\n\t\tstate st_CdPlay2 if(^FindCurTrack.do){\n\t\t\tif(by_track){\n\t\t\t\tSetSectorPlay[0] := 0b0 || toc<48:42>;\n\t\t\t\tSetSectorPlay[1] := 0b0 || toc<41:35>;\n\t\t\t\tSetSectorPlay[2] := 0b0 || toc<34:28>;\n\t\t\t}\n\t\t\tcdda_on := toc<21>;\n\t\t\tResult[0] := StatP & 0xBF;\n\t\t\tStatP := 0b100 || StatP<4:0>;\n\t\t\tPlay := 0b1;\n\t\t\tgenerate play_interrupt_wait.do(0x0000800, 0b1);\n"
+    },
+    {
+      "id": "T32.29",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\tstate st_CdRead if(^FindCurTrack.do){\n\t\t\tReading := 0b1;\n\t\t\tFirstSector := 0b1;\n\n\t\t\tgenerate ReadTrack.do();\n\t\t\tgoto st_CdRead2;\n\t\t}\n\t\tstate st_CdRead2 if(^ReadTrack.do){\n",
+      "new": "\t\tstate st_GetlocP if(^FindCurTrack.do){\n\t\t\tif((Prev[0] | Prev[1])==0){ // T23: nothing was read yet\n\t\t\t\tpar(i=0;i<8;i++){\n\t\t\t\t\tResult[i] := 0;\n\t\t\t\t}\n\t\t\t\tgoto st4;\n\t\t\t}\n\t\t\telse par{\n\t\t\t\tResult[1] := 0x01;\n\t\t\t\tloc_rel = 0b1;\n\t\t\t\tResult[2] := loc_m;\n\t\t\t\tResult[3] := loc_s;\n\t\t\t\tResult[4] := loc_f;\n\t\t\t\tgoto st_GetlocP2;\n\t\t\t}\n\t\t}\n\t\tstate st_GetlocP2 par{\n\t\t\tResult[5] := loc_m;\n\t\t\tResult[6] := loc_s;\n\t\t\tResult[7] := loc_f;\n\t\t\tgoto st_GetlocP3;\n\t\t}\n\t\tstate st_GetlocP3 par{\n\t\t\tloc_track = 0b1;\n\t\t\tResult[0] := loc_m;\n\t\t\tgoto st4;\n\t\t}\n\n\t\tstate st_GetTN if(^FindCurTrack.do){\n\t\t\talt{\n\t\t\tIrq_<2> & (numtracks!=0) & ^toc_ok : par{ // GetTD of a track that is not there\n\t\t\t\tSetResultSize(2);\n\t\t\t\tResult[0] := StatP | 0x01;\n\t\t\t\tResult[1] := 0x10;\n\t\t\t\tStat := 5;\n\t\t\t}\n\t\t\tIrq_<2> : par{\n\t\t\t\tloc_toc = 0b1;\n\t\t\t\tResult[1] := loc_m;\n\t\t\t\tResult[2] := loc_s;\n\t\t\t}\n\t\t\telse : par{\n\t\t\t\tResult[1] := 0x01;\n\t\t\t\tloc_num = 0b1;\n\t\t\t\tResult[2] := loc_m;\n\t\t\t}\n\t\t\t}\n\t\t\tgoto st4;\n\t\t}\n\n\t\tstate st_CdRead if(^ReadTrack.do & ^cdrReadInterrupt.do & ^cdrPlayInterrupt.do){\n\t\t\tReading := 0b1;\n"
+    },
+    {
+      "id": "T32.30",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tsel delay<28>;\n\t\t\tif(Mode<7>) delay = 0x006E400;\n\t\t\telse        delay = 0x00DC800 >> 1;\n\t\t\tgenerate read_interrupt_wait.do(delay, 0b1);\n",
+      "new": "\t\t\tgenerate read_interrupt_wait.do(0x006E400, 0b1);\n"
+    },
+    {
+      "id": "T32.31",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t// Find_CurTrack(SetSectorPlay);\n\tstage FindCurTrack {\n\t\tfinish; // T28\n\t}\n\n\t// ReadTrack(SetSectorPlay);\n\tstage ReadTrack {\n\t\tmem Prev[3]<8>;\n\t\treg sector<24>, seek_point<32>;\n\t//\tmul_u32 readtrack_mul;\n",
+      "new": "\t// T32: position of the last sector in BCD, absolute or from the start of the track\n\tsel loc_rel, loc_track, loc_toc, loc_num, loc_m<8>, loc_s<8>, loc_f<8>;\n\tsel rel_f<8>, rel_s<8>, rel_m<8>, bin_m<8>, bin_s<8>, bin_f<8>;\n\trel_f = Prev[2] - (0b0 || toc<34:28>);\n\trel_s = Prev[1] - (0b0 || toc<41:35>) - (7#0b0 || rel_f<7>);\n\trel_m = Prev[0] - (0b0 || toc<48:42>) - (7#0b0 || rel_s<7>);\n\tif(loc_rel){\n\t\tif(rel_f<7>) bin_f = rel_f + 75; else bin_f = rel_f;\n\t\tif(rel_s<7>) bin_s = rel_s + 60; else bin_s = rel_s;\n\t\tbin_m = rel_m;\n\t}\n\telse{\n\t\tbin_m = Prev[0];\n\t\tbin_s = Prev[1];\n\t\tbin_f = Prev[2];\n\t}\n\talt{ // the converters serve one at a time: their inputs would be ORed\n\t\tloc_track : loc_m = itob_0.con(0b0 || toc_n).bcd; // the track's number\n\t\tloc_num : loc_m = itob_0.con(0b0 || numtracks<6:1> || (numtracks<0> | (numtracks==0))).bcd;\n\t\tloc_toc : loc_m = itob_0.con(0b0 || toc<48:42>).bcd; // the track's start\n\t\telse : loc_m = itob_0.con(bin_m).bcd;\n\t}\n\tif(loc_toc) loc_s = itob_1.con(0b0 || toc<41:35>).bcd;\n\telse loc_s = itob_1.con(bin_s).bcd;\n\tloc_f = itob_2.con(bin_f).bcd;\n\n\t// the next sector lies behind the track in toc\n\tsel past_end, toc_cmp<22>;\n\ttoc_cmp = (0b0 || SetSectorPlay[0]<6:0> || SetSectorPlay[1]<6:0> || SetSectorPlay[2]<6:0>) - (0b0 || toc<20:0>);\n\tpast_end = ^toc_cmp<21>;\n\n\t// Reads the list entry of track toc_req; with toc_search on from there, up to the track\n\t// that holds SetSectorPlay. An image without a list has one data track.\n\tstage FindCurTrack {\n\t\treg_wr k<3>;\n\t\tfirst_state st1;\n\t\tstate st1 if(^ReadTrack.do){\n\t\t\tk := 0;\n\t\t\tif(toc_known){\n\t\t\t\ttoc_n := toc_req;\n\t\t\t\tif(numtracks==0) goto st4;\n\t\t\t\telse goto st2;\n\t\t\t}\n\t\t\telse{\n\t\t\t\ttoc_n := 0; // the number of tracks first\n\t\t\t\tgoto st2;\n\t\t\t}\n\t\t}\n\t\tstate st2 par{\n\t\t\tfile_read(21#0b0 || 0b1 || toc_n || k);\n\t\t\tgoto st3;\n\t\t}\n\t\tstate st3 if(file_ack){\n\t\t\ttoc := toc<41:0> || file_data<6:0>;\n\t\t\tif(k==0) toc_ok := (file_data==0xA5);\n\t\t\tk++;\n\t\t\tif(/&k) goto st4;\n\t\t\telse goto st2;\n\t\t}\n\t\tstate st4 par{\n\t\t\talt{\n\t\t\t\t^toc_known : par{\n\t\t\t\t\ttoc_known := 0b1;\n\t\t\t\t\tif(toc_ok) numtracks := toc<27:21>;\n\t\t\t\t\telse numtracks := 0;\n\t\t\t\t\tgoto st1;\n\t\t\t\t}\n\t\t\t\tnumtracks==0 : par{ // 00:02:00 to 99:59:74\n\t\t\t\t\ttoc := 0b0000000000001000000000000000110001101110111001010;\n\t\t\t\t\ttoc_n := 1;\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\ttoc_search & past_end & (toc_n!=numtracks) : par{\n\t\t\t\t\ttoc_n++;\n\t\t\t\t\tgoto st2;\n\t\t\t\t}\n\t\t\t\telse : par{\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\n\tinstrself next_sector();\n\tinstruct next_sector par{\n\t\tif(SetSectorPlay[2]==(75-1)){ // f\n\t\t\tSetSectorPlay[2] := 0;\n\t\t\tif(SetSectorPlay[1]==(60-1)){ // s\n\t\t\t\tSetSectorPlay[1] := 0;\n\t\t\t\tSetSectorPlay[0]++; // m\n\t\t\t}\n\t\t\telse SetSectorPlay[1]++;\n\t\t}\n\t\telse SetSectorPlay[2]++;\n\t}\n\n\t// Loads the sector at SetSectorPlay into the buffer that is not the newest, or, of an\n\t// audio track (cdda_on) or an XA sector, into the audio ring.\n\tstage ReadTrack {\n\t\treg sector<24>, seek_point<32>;\n"
+    },
+    {
+      "id": "T32.32",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\txa_lost := 0b0; // T25: its audio was dropped, read it again\n\t\t\tif((SetSectorPlay[0]==Prev[0]) & (SetSectorPlay[1]==Prev[1]) & (SetSectorPlay[2]==Prev[2]) & ^xa_lost){\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st2;\n",
+      "new": ""
+    },
+    {
+      "id": "T32.33",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t}\n\t\tstate st2 par{\n//dbg32_reg := 0x00 || Prev[0] || Prev[1] || Prev[2];\n\t\t//\tseek_point := readtrack_mul.con(0x00||sector, 2352).dout<31:0>;\n\t\t\t// * 2352 = 2048 + 256 + 16 + 8 ok\n\t\t\tseek_point := ((0x00||sector)<<11) + ((0x00||sector)<<8) + ((0x00||sector)<<5) + ((0x00||sector)<<4);\n\t\t\txa_on := 0b0; // T25\n\t\t\treadtrack_transfer_index := -12; // ¯ú12oCgðO\n\t\t\tif(sector<23>){\n\t\t\t\tRErr := 0b1;\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st3;\n",
+      "new": "\t\t\tgoto st2;\n\t\t}\n\t\tstate st2 par{\n\t\t\t// * 2352 = 2048 + 256 + 32 + 16\n\t\t\tseek_point := ((0x00||sector)<<11) + ((0x00||sector)<<8) + ((0x00||sector)<<5) + ((0x00||sector)<<4);\n\t\t\txa_on := 0b0; // T25\n\t\t\treadtrack_transfer_index := -12; // the 12 sync bytes are left out\n\t\t\talt{\n\t\t\t\tPlay & ^cdda_on : par{ // a data track is played as silence\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\tsector<23> : par{\n\t\t\t\t\tRErr := 0b1;\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\telse : goto st3;\n\t\t\t}\n"
+    },
+    {
+      "id": "T32.34",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tif(xa_on) xa_wr(); // T25\n\t\t\telse Transfer.write(readtrack_transfer_index, file_data);\n\t\t\tif((readtrack_transfer_index==11) & xa_play){\n",
+      "new": "\t\t\talt{\n\t\t\t\tcdda_on | xa_on : xa_wr();\n\t\t\t\telse : Transfer.write(^newest || readtrack_transfer_index, file_data);\n\t\t\t}\n\t\t\tif((readtrack_transfer_index==11) & xa_play & Reading){\n"
+    },
+    {
+      "id": "T32.35",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tif(readtrack_transfer_index<11:3>==0b000000000){\n\t\t\t\tTransfer_head[readtrack_transfer_index<2:0>] := file_data;\n\t\t\t}\n\t\t\treadtrack_transfer_index++;\n\t\t\tif(file_error){\n\t\t\t\tRErr := 0b1;\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tif(readtrack_transfer_index==(2352-1-12)){\n\t\t\t\t//\tfile_preload();\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\telse goto st3;\n",
+      "new": "\t\t\tif((readtrack_transfer_index<11:3>==0b000000000) & ^cdda_on){\n\t\t\t\tTransfer_head[readtrack_transfer_index<2:0>] := file_data;\n\t\t\t}\n\t\t\treadtrack_transfer_index++;\n\t\t\talt{\n\t\t\t\tfile_error : par{\n\t\t\t\t\tRErr := 0b1;\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\treadtrack_transfer_index==(2352-1-12) : par{\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\telse : goto st3;\n"
+    },
+    {
+      "id": "T32.36",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\tstage cdrPlayInterrupt {\n\t\tfirst_state st1;\n\t\tstate st1 par{\n\t\t\tif(Seeked==0b0){\n\t\t\t\tif(Stat!=0){\n",
+      "new": "\tstage cdrPlayInterrupt { // the end of a seek, or the next sector of Play\n\t\treg report, report_rel;\n\t\tfirst_state st1;\n\t\tstate st1 par{\n\t\t\talt{\n\t\t\t\tcdrInterrupt.do : par{ // it may be waiting for this stage to end\n\t\t\t\t\tgenerate play_interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\tReadTrack.do | cdrReadInterrupt.do : bg_play();\n\t\t\t\t(Seeked==0b0) & (Stat!=0) : par{\n"
+    },
+    {
+      "id": "T32.37",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\t\telse goto st2;\n\t\t\t}\n\t\t\telse goto st4;\n",
+      "new": "\t\t\t\tSeeked==0b0 : goto st2;\n\t\t\t\tPlay : goto st5;\n\t\t\t\telse : finish;\n\t\t\t}\n"
+    },
+    {
+      "id": "T32.38",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\n\t\t\tgenerate FindCurTrack.do();\n\t\t\tgoto st3;\n\t\t}\n\t\tstate st3 if(^FindCurTrack.do){\n\t\t\tgenerate ReadTrack.do();\n\t\t\tTrackChanged := 0b0;\n\t\t\tgoto st4;\n\t\t}\n\t\tstate st4 if(^ReadTrack.do){\n\t\t\tif(^Play){\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st5;\n\t\t}\n\t\tstate st5 par{\n\t\t\tif(\t(SetSectorPlay[0]==SetSectorEnd[0]) &\n\t\t\t\t(SetSectorPlay[1]==SetSectorEnd[1]) &\n\t\t\t\t(SetSectorPlay[2]==SetSectorEnd[2])\t){\n\t\t\t\tStopCdda(0b1);\n\t\t\t\tTrackChanged := 0b1;\n\t\t\t}\n\n\t\t\tif((Irq==0) & (Stat==0) & Mode<2> & Mode<1>){\n\t\t\t\tgenerate cdrPlayInterrupt_Autopause.do();\n\t\t\t}\n\t\t\tgoto st6;\n\t\t}\n\t\tstate st6 if(^cdrPlayInterrupt_Autopause.do){\n\t\t\tif(^Play){\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tif(SetSectorPlay[2]==(75-1)){ // f\n\t\t\t\t\tSetSectorPlay[2] := 0;\n\t\t\t\t\tif(SetSectorPlay[1]==(60-1)){ // s\n\t\t\t\t\t\tSetSectorPlay[1] := 0;\n\t\t\t\t\t\tSetSectorPlay[0]++; // m\n\t\t\t\t\t}\n\t\t\t\t\telse SetSectorPlay[1]++;\n\t\t\t\t}\n\t\t\t\telse SetSectorPlay[2]++;\n\n\t\t\t\t// CDRMISC_INT(cdReadTime);\n\t\t\t\tgenerate play_interrupt_wait.do(0x006E400 >> 1, 0b1);\n\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t}\n\t}\n\n\tstage cdrPlayInterrupt_Autopause {\n\t\tif(Mode<1> & TrackChanged){\n\t\t\tStat := 4;\n\t\t\tif((0x04 & Reg2)!=0){\n\t\t\t\tinterrupt_out();\n\t\t\t}\n\t\t\tStopCdda(0b1);\n\t\t\tfinish;\n\t\t}\n\t\telse{\n\t\t\tif(Mode<2>){\n\t\t\t\tResult[0] := StatP;\n\t\t\t\tResult[1] := 0;//subq_Track;\n\t\t\t\tResult[2] := 0;//subq_Index;\n\n\t\t\t//\tif(subq_Absolute[2]<4>){\n\t\t\t//\t\tResult[3] := 0;//subq_Relative[0];\n\t\t\t//\t\tResult[4] := /*subq_Relative[1] |*/ 0x80;\n\t\t\t//\t\tResult[5] := 0;//subq_Relative[2];\n\t\t\t//\t}\n\t\t\t//\telse{\n\t\t\t\t\tResult[3] := 0;//subq_Absolute[0];\n\t\t\t\t\tResult[4] := 0;//subq_Absolute[1];\n\t\t\t\t\tResult[5] := 0;//subq_Absolute[2];\n\t\t\t//\t}\n\n\t\t\t\tResult[6] := 0x00;\n\t\t\t\tResult[7] := 0x00;\n\n\t\t\t\tResultReady := 0b1;\n\t\t\t\tStat := 1;//DataReady;\n\n\t\t\t\tSetResultSize(8);\n\t\t\t\t//setIrq();\n\t\t\t\tif((0x01 & Reg2)!=0){\n\t\t\t\t\tinterrupt_out();\n\t\t\t\t}\n\t\t\t}\n",
+      "new": "\t\t\ttoc_stale := 0b1;\n\t\t\tgoto st3;\n\t\t}\n\t\tstate st3 par{ // its head, for GetlocL and GetlocP\n\t\t\tgenerate ReadTrack.do();\n\t\t\tgoto st4;\n\t\t}\n\t\tstate st4 if(^ReadTrack.do){\n\t\t\tgoto st1;\n\t\t\tfinish;\n\t\t}\n\n\t\t// T32: Play\n\t\tstate st5 par{\n\t\t\talt{\n\t\t\t\ttoc_stale : par{ // GetTD replaced the entry\n\t\t\t\t\tgenerate FindCurTrack.do(1, 0b1);\n\t\t\t\t\ttoc_stale := 0b0;\n\t\t\t\t\tgoto st6;\n\t\t\t\t}\n\t\t\t\tpast_end & ^Mode<1> & (toc_n!=numtracks) : par{ // on to the next track\n\t\t\t\t\tgenerate FindCurTrack.do(toc_n, 0b1);\n\t\t\t\t\tgoto st6;\n\t\t\t\t}\n\t\t\t\tpast_end & ((Irq!=0) | (Stat!=0)) : goto st9;\n\t\t\t\tpast_end : par{ // the end of the track with autopause, or of the disc\n\t\t\t\t\tStat := 4;\n\t\t\t\t\tSetResultSize(1);\n\t\t\t\t\tResult[0] := StatP & 0x7F;\n\t\t\t\t\tStopCdda(0b1);\n\t\t\t\t\tif((0x04 & Reg2)!=0) interrupt_out();\n\t\t\t\t\tgoto st1;\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\t(cdda_on & xa_full) | (^cdda_on & ^xa_due) : goto st9;\n\t\t\t\telse : par{\n\t\t\t\t\txa_sec();\n\t\t\t\t\tgenerate ReadTrack.do();\n\t\t\t\t\tgoto st7;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st6 if(^FindCurTrack.do){\n\t\t\tcdda_on := toc<21>;\n\t\t\tgoto st5;\n\t\t}\n\t\tstate st7 par{\n\t\t\tif(ReadTrack.do) bg_play();\n\t\t\telse goto st8;\n\t\t}\n\t\tstate st8 par{ // the CPU stops; a register access that has begun ends\n\t\t\treg_wr play_settle<4>;\n\t\t\tplay_settle++;\n\t\t\treport := Mode<2> & (loc_f<3:0>==0); // every tenth frame:\n\t\t\treport_rel := loc_f<4>; // the time on the disc, or in the track\n\t\t\tif(/&play_settle){\n\t\t\t\talt{\n\t\t\t\t\t^Play : par{\n\t\t\t\t\t\tgoto st1;\n\t\t\t\t\t\tfinish;\n\t\t\t\t\t}\n\t\t\t\t\tcdrInterrupt.do : goto st7;\n\t\t\t\t\telse : par{\n\t\t\t\t\t\tnext_sector();\n\t\t\t\t\t\tif(report & (Irq==0) & (Stat==0)) goto st10;\n\t\t\t\t\t\telse goto st9;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st10 par{\n\t\t\tSetResultSize(8);\n\t\t\tloc_rel = report_rel;\n\t\t\tResult[0] := StatP;\n\t\t\tResult[2] := 0x01;\n\t\t\tResult[3] := loc_m;\n\t\t\tResult[4] := report_rel || loc_s<6:0>;\n\t\t\tResult[5] := loc_f;\n\t\t\tResult[6] := 0x00;\n\t\t\tResult[7] := 0x00;\n\t\t\tStat := 1;//DataReady;\n\t\t\tif((0x01 & Reg2)!=0) interrupt_out();\n\t\t\tgoto st11;\n\t\t}\n\t\tstate st11 par{\n\t\t\tloc_track = 0b1;\n\t\t\tResult[1] := loc_m;\n\t\t\tgoto st9;\n\t\t}\n\t\tstate st9 par{\n\t\t\tgenerate play_interrupt_wait.do(0x0000100, 0b1);\n\t\t\tgoto st1;\n"
+    },
+    {
+      "id": "T32.39",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tif(^Reading) finish;\n\t\t\telse goto st2;\n\t\t}\n\t\tstate st2 par{\n\t\t\tif((Irq!=0) | (Stat!=0) | (Mode<6> & (^xa_due | xa_full))){ // T25\n\t\t\t//\tCDREAD_INT(0x100);\n\t\t\t\tgenerate read_interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st3;\n\t\t}\n\t\tstate st3 par{\n\t\t\tOCUP := 1;\n\t\t\txa_sec(); // T25\n\t\t\tSetResultSize(1);\n",
+      "new": "\t\t\talt{\n\t\t\t\t^Reading : finish;\n\t\t\t\t(Irq!=0) | (Stat!=0) | ^xa_due | (Mode<6> & xa_full) |\n\t\t\t\tReadTrack.do | cdrInterrupt.do | cdrPlayInterrupt.do : par{\n\t\t\t\t//\tCDREAD_INT(0x100);\n\t\t\t\t\tgenerate read_interrupt_wait.do(0x0000100, 0b1);\n\t\t\t\t\tfinish;\n\t\t\t\t}\n\t\t\t\telse : par{\n\t\t\t\t\txa_sec(); // T25\n\t\t\t\t\tgenerate ReadTrack.do();\n\t\t\t\t\tgoto st2;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\t// T33: the CPU runs on, and the sector waits until the last interrupt is acknowledged\n\t\tstate st2 par{\n\t\t\tif(ReadTrack.do | (Reading & (cdrInterrupt.do | (Irq!=0) | (Stat!=0)))) bg_read();\n\t\t\telse goto st3;\n\t\t}\n\t\tstate st3 par{ // the CPU stops; a register access that has begun ends\n\t\t\treg_wr read_settle<4>;\n\t\t\tread_settle++;\n\t\t\tif(/&read_settle){\n\t\t\t\talt{\n\t\t\t\t\t^Reading : par{\n\t\t\t\t\t\tgoto st1;\n\t\t\t\t\t\tfinish;\n\t\t\t\t\t}\n\t\t\t\t\tcdrInterrupt.do | (Irq!=0) | (Stat!=0) : goto st2;\n\t\t\t\t\telse : goto st4;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tstate st4 par{\n"
+    },
+    {
+      "id": "T32.40",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\t\t\tResult[0] := stat;\n\t\t\tSeeked := 1;//SEEK_DONE;\n\n\t\t\tgenerate ReadTrack.do();\n\t\t\t//CDR_getBuffer()\n\t\t\tgoto st4;\n\t\t}\n\t\tstate st4 if(^ReadTrack.do){\n\t\t\tif(RErr){\n\t\t\t\t//memset(Transfer, 0, DATA_SIZE);\n\t\t\t\tStat := 5;//DiskError;\n\t\t\t\tResult[0] |= 0x01;//STATUS_ERROR;\n\t\t\t\t//CDREAD_INT((Mode & 0x80) ? (cdReadTime / 2) : cdReadTime);\n\t\t\t\tsel delay<28>;\n\t\t\t\tif(Mode<7>) delay = 0x0037200;\n\t\t\t\telse        delay = 0x006E400 >> 1;\n\t\t\t\tgenerate read_interrupt_wait.do(delay, 0b1);\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse goto st5; // T25\n\t\t}\n\t\tstate st5 par{\n\t\t\tif(SetSectorPlay[2]==(75-1)){ // f\n\t\t\t\tSetSectorPlay[2] := 0;\n\t\t\t\tif(SetSectorPlay[1]==(60-1)){ // s\n\t\t\t\t\tSetSectorPlay[1] := 0;\n\t\t\t\t\tSetSectorPlay[0]++; // m\n\t\t\t\t}\n\t\t\t\telse SetSectorPlay[1]++;\n\t\t\t}\n\t\t\telse SetSectorPlay[2]++;\n\n\t\t\tif(^xa_skip) Readed := 0b0; // T25\n\t\t\tReadRescheduled := 0b0;\n\n\t\t\t//CDREAD_INT((Mode & 0x80) ? (cdReadTime / 2) : cdReadTime);\n\t\t\tsel delay<28>;\n\t\t\talt{\n\t\t\t\tMode<6> : delay = 0x0000100; // T25: xa_due keeps the time\n\t\t\t\tMode<7> : delay = 0x0037200; // double speed\n\t\t\t\telse : delay = 0x006E400 >> 1;\n\t\t\t}\n\t\t\tgenerate read_interrupt_wait.do(delay, 0b1);\n\n\t\t\tif(^xa_skip){ // T25\n\t\t\t\tStat := 1;//DataReady;\n\t\t\t\tif((0x01 & Reg2)!=0){\n\t\t\t\t\tinterrupt_out();\n\t\t\t\t}\n\t\t\t}\n\n\t\t\t//generate ReadTrack.do(); // ÌubNðÇÝÞÌÍ¿åÁÆÒÁÄ\n\t\t\tgoto st6;\n\t\t}\n\t\tstate st6 if(^ReadTrack.do){\n",
+      "new": "\t\t\tSeeked := 1;//SEEK_DONE;\n\t\t\talt{\n\t\t\t\tRErr : par{\n\t\t\t\t\tSetResultSize(1);\n\t\t\t\t\tResult[0] := stat | 0x01;//STATUS_ERROR;\n\t\t\t\t\tStat := 5;//DiskError;\n\t\t\t\t\tif((0x05 & Reg2)!=0) interrupt_out();\n\t\t\t\t}\n\t\t\t\t^xa_skip : par{ // T25: not an audio sector\n\t\t\t\t\tOCUP := 1;\n\t\t\t\t\tSetResultSize(1);\n\t\t\t\t\tResult[0] := stat;\n\t\t\t\t\tnewest := ^newest;\n\t\t\t\t\tfresh := 0b1;\n\t\t\t\t\tStat := 1;//DataReady;\n\t\t\t\t\tif((0x01 & Reg2)!=0) interrupt_out();\n\t\t\t\t}\n\t\t\t}\n\t\t\tif(^RErr) next_sector();\n\t\t\tgenerate read_interrupt_wait.do(0x0000100, 0b1); // xa_due keeps the time\n"
+    },
+    {
+      "id": "T32.41",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T32.",
+      "old": "\tstage clear_transbuf {\n\t\tpar{\n\t\t\treg_wr ca<12>;\n\t\t\tTransfer.write(ca, 0x00);\n\t\t\tca++;\n\t\t\tif(/&ca) finish;\n\t\t}\n\t}\n\n",
+      "new": ""
     }
   ],
   "options": [
@@ -1475,7 +1889,7 @@
     },
     {
       "file": "sfl/xa_audio.h",
-      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
+      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput pcm;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
     }
   ],
   "copied_inputs": [
