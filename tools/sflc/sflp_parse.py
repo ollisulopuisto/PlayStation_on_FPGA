@@ -23,13 +23,20 @@ RE_WORD = re.compile(r'\b\w+\b')
 RE_COMMENT = re.compile(r'/\*.*?\*/|//[^\n]*', flags=re.S)
 
 
+def _blank_comment(match):
+    text = match.group()
+    if '\n' not in text:
+        return ' ' * len(text)
+    return '\n'.join(' ' * len(part) for part in text.split('\n'))
+
+
 def preprocess(text, defines):
     """Strip comments, apply #ifdef/#ifndef/#else/#endif/#define and %d macros.
     Returns (lines, includes). Line structure is preserved for error messages."""
     text = text.replace('\r\n', '\n').replace('\r', '\n')
-    # comments -> spaces, preserving newlines. Replacing non-newlines directly
-    # avoids compiling and executing nested regex per comment span.
-    text = RE_COMMENT.sub(lambda m: ''.join('\n' if c == '\n' else ' ' for c in m.group()), text)
+    # comments -> spaces, preserving newlines. Build each line's padding in C
+    # rather than evaluating a per-character generator expression.
+    text = RE_COMMENT.sub(_blank_comment, text)
     out, includes, macros = [], [], {}
     macro_re = None
     stack = []  # (active_parent, this_branch_active)
