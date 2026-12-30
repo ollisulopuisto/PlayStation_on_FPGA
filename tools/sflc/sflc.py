@@ -137,19 +137,22 @@ class Scope:
         prefix = base + '_'
         prefix_len = len(prefix)
         hex_digits = cls.HEX_DIGITS
-        # Optimization: string prefix + set test avoids dynamic re.compile / re.escape
-        # on every instance array access in the environment.
-        found = {
-            suffix for name in env
-            if name.startswith(prefix) and (
-                suffix := name[prefix_len:]
-            ) and all(c in hex_digits for c in suffix)
-        }
-        if not found: raise NameError('undeclared ' + base)
-        widths = {len(digits) for digits in found}
-        if len(widths) != 1: raise ValueError('ambiguous instance array ' + base)
+        # Optimization: string prefix + C-speed issuperset() with a single width
+        # avoids dynamic regexes, set allocations, and per-char generator frames.
+        found_width = 0
+        issuperset = hex_digits.issuperset
+        for name in env:
+            if name.startswith(prefix):
+                suffix = name[prefix_len:]
+                if suffix and issuperset(suffix):
+                    w = len(suffix)
+                    if not found_width:
+                        found_width = w
+                    elif found_width != w:
+                        raise ValueError('ambiguous instance array ' + base)
+        if not found_width: raise NameError('undeclared ' + base)
         if value < 0: raise ValueError('negative instance index')
-        name = '%s_%0*X' % (base, widths.pop(), value)
+        name = '%s_%0*X' % (base, found_width, value)
         if name not in env: raise NameError('undeclared instance %s (from %s[%d])' % (name, base, value))
         return env[name]
 
