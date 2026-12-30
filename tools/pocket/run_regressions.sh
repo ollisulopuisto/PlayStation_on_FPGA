@@ -103,6 +103,9 @@ for name in cache_d dma_otc cdrom_getid; do
     launch_test "$name" tools/pocket/test_disc_and_dma.sh "$name"
 done
 
+# XA audio decoder against its reference model.
+launch_test xa_audio Pocket/xa/run_xa_tests.sh
+
 wait
 
 failures=0
@@ -112,6 +115,7 @@ for name in "${TESTS[@]}"; do
     case "$verdict" in
         PASS*) echo "   $verdict" ;;
         *)     echo "   $verdict, log: $LOG_DIR/$name.log"
+               tail -n 30 "$LOG_DIR/$name.log" | sed 's/^/   | /'
                failures=$((failures + 1)) ;;
     esac
 done

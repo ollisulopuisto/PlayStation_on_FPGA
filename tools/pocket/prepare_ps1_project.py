@@ -51,7 +51,7 @@ FIXES = ROOT / 'Pocket/source_fixes/pocket_top_fixes.json'
 SFLC = ROOT / 'tools/sflc/sflc.py'
 OWNED_RTL = ['Pocket/rtl/sdram128_burstn_adapter.sv', 'Pocket/audio/pocket_audio_out.sv',
              'Pocket/rtl/ram_320x240x15_dp_2k5.sv', 'Pocket/rtl/ram_320x240x15_dp_banked.sv',
-             'Pocket/rtl/pocket_gamepad_ctrl.sv']
+             'Pocket/rtl/pocket_gamepad_ctrl.sv', 'Pocket/xa/xa_audio.sv']
 SPU_SV = ['spu_dsp_shared.sv', 'DigitalSignalProcessor_shared.sv']
 # PLL outputs as core_top.v uses them: clk_50, dram_ctrl_clk, dram_clk source
 # (sdr_phy clk2x_90), clk_25 (video), clk_25_90deg (video DDR clock).
@@ -101,6 +101,12 @@ AREA_QSF = ['OPTIMIZATION_MODE "AGGRESSIVE AREA"', 'OPTIMIZATION_TECHNIQUE AREA'
             'PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION OFF', 'PHYSICAL_SYNTHESIS_COMBO_LOGIC OFF',
             'PHYSICAL_SYNTHESIS_REGISTER_RETIMING OFF', 'PHYSICAL_SYNTHESIS_ASYNCHRONOUS_SIGNAL_PIPELINING OFF',
             'ALM_REGISTER_PACKING_EFFORT HIGH', 'MUX_RESTRUCTURE ON']
+# --qsf-profile area-route: area, plus settings for a chip so full that routing fails (error
+# 170143, seen from 18,200 of 18,480 ALMs). area-route-std also fits at full effort (slower).
+ROUTE_QSF = ['FITTER_AGGRESSIVE_ROUTABILITY_OPTIMIZATION ALWAYS', 'PLACEMENT_EFFORT_MULTIPLIER 4.0',
+             'ROUTER_LCELL_INSERTION_AND_LOGIC_DUPLICATION OFF']
+QSF_PROFILES = {'area': AREA_QSF, 'area-route': AREA_QSF + ROUTE_QSF,
+                'area-route-std': AREA_QSF + ROUTE_QSF + ['FITTER_EFFORT "STANDARD FIT"']}
 CHECK_STUBS = '''// interface-only stubs for the Icarus structural check (never in the project)
 module sld_virtual_jtag #(parameter sld_auto_instance_index = "YES", sld_instance_index = 0,
   sld_ir_width = 1, sld_sim_action = "", sld_sim_n_scan = 0, sld_sim_total_length = 0,
@@ -249,7 +255,13 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
                                                   sfl / 'GraphicProcessingUnit.sflp'),
                    'drawRect.sflp': ((sfl / 'drawRect.sflp').read_bytes(), sfl / 'drawRect.sflp'),
                    'drawPoly.sflp': ((sfl / 'drawPoly.sflp').read_bytes(), sfl / 'drawPoly.sflp'),
-                   'Cache_IR.sflp': ((sfl / 'Cache_IR.sflp').read_bytes(), sfl / 'Cache_IR.sflp')}
+                   'Cache_IR.sflp': ((sfl / 'Cache_IR.sflp').read_bytes(), sfl / 'Cache_IR.sflp'),
+                   'CDROM_controller.sflp': ((sfl / 'CDROM_controller.sflp').read_bytes(), sfl / 'CDROM_controller.sflp'),
+                   'SoundProcessingUnit.sflp': ((sfl / 'SoundProcessingUnit.sflp').read_bytes(),
+                                                sfl / 'SoundProcessingUnit.sflp'),
+                   'R3000A.sflp': ((sfl / 'R3000A.sflp').read_bytes(), sfl / 'R3000A.sflp'),
+                   'Timer.sflp': ((sfl / 'Timer.sflp').read_bytes(), sfl / 'Timer.sflp'),
+                   'DMA_GPU.sflp': ((sfl / 'DMA_GPU.sflp').read_bytes(), sfl / 'DMA_GPU.sflp')}
         applied, inputs = [], {}
         for name, (raw, out) in targets.items():
             fixes = [f for f in chosen if f['file'] == name]
@@ -320,9 +332,9 @@ def prepare(destination: Path, reverb_in_spu_ram: bool, options: list, check: bo
             out.write('# Q-L1-16 SDRAM pad registers (MIRLO64 platform/pocket/pocket.tcl)\n')
             for a, pin in SDRAM_IO:
                 out.write('set_instance_assignment -name %s ON -to %s\n' % (a, pin))
-            if profile == 'area':
-                out.write('# Q-L1-16 --qsf-profile area\n')
-                for a in AREA_QSF:
+            if profile in QSF_PROFILES:
+                out.write('# Q-L1-16 --qsf-profile %s\n' % profile)
+                for a in QSF_PROFILES[profile]:
                     out.write('set_global_assignment -name %s\n' % a)
             if seed:
                 out.write('set_global_assignment -name SEED %d\n' % seed)
@@ -372,7 +384,7 @@ def main() -> int:
     parser.add_argument('--option', action='append', default=[],
                         help='extra pocket_top_fixes option (e.g. reverb-off; information only)')
     parser.add_argument('--device', default='5CEBA4F23C8', choices=['5CEBA4F23C8', '5CEBA9F23C8'])
-    parser.add_argument('--qsf-profile', default='template', choices=['template', 'neutral', 'area'])
+    parser.add_argument('--qsf-profile', default='template', choices=['template', 'neutral', *QSF_PROFILES])
     parser.add_argument('--seed', type=int, default=0, help='fitter SEED (0: template default)')
     parser.add_argument('--sdram-phase', type=int, default=90, choices=[0, 90, 180, 270],
                         help='SDRAM clock phase in degrees of the SDRAM controller clock (clk2x)')

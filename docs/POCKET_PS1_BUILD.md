@@ -248,6 +248,17 @@ python3 -I tools/pocket/prepare_ps1_project.py --output Pocket/build/<new> \
 # Checked: same QSF settings and sources as the r19b build directory.
 ```
 
+Since v26.12.24.1 the build uses `--qsf-profile area-route-std`: `area` plus
+aggressive routability, placement effort 4, no router duplication, standard fit.
+Eight seeds each, same sources except the first row (75eb279 only adds profiles):
+
+| Profile | Fit and closed | Worst setup slack |
+|---|---|---|
+| area (e370409) | 0 of 7 finished, routing failed | - |
+| area-route | 8 of 8 | +0.67 to +1.92 ns |
+| area-route-std | 8 of 8 | +0.36 to +2.40 ns |
+| area-route + `debug-overlay-stuck` | 8 of 8 | +0.28 to +1.80 ns |
+
 r19b: 17,093 / 18,480 ALMs, 253 / 308 M10K, setup slack +0.97 ns (40 MHz core);
 sound without reverb, two view buffers, 59.92 Hz video.
 

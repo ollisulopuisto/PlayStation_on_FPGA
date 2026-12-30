@@ -298,6 +298,600 @@
       "why": "Hardware r37 (Umihara after Start, the SPU DMA fixed): the core stops with gpu.halt_code 0xA5, the author's debug halt for a GP0 command his GPU does not implement. The last command byte is on dbg_gpu<7:0>. The command is ignored instead (its parameter words, if any, are then parsed as commands).",
       "old": "\t\t\telse : par{\ndbg_reg := 0x000000||cmd;\n\t\t\t\thalt(0xA5);\n\t\t\t}\n",
       "new": "\t\t\telse : par{\ndbg_reg := 0x000000||cmd;\n\t\t\t\t// Q-L1-16 T14: an unimplemented GP0 command is ignored (was halt(0xA5), which stops the whole core)\n\t\t\t}\n"
+    },
+    {
+      "id": "T15",
+      "file": "Pocket/core.sflp",
+      "upstream_sha256": "9e1a4fe6aeee1aa7277464934a240fe9944e00221d257ea52a002d10ff0cc5f4",
+      "class": "B",
+      "why": "A vertical blank that began while the GPU was drawing or the pad port was busy never reached the game: psx.vblank_begin() was only called if both were idle in that one clock. Pocket/sim/bench/gameloop.s: 1 of 4 blanks arrived; a game that counts them runs slow. The blank is now kept until both are idle. If its end comes first, the end follows it.",
+      "old": "\t\tif((^psx.gpu_drawing) & (^psx.sio_waiting) & (^psx.stop)){\n\t\t\tif(psx_run_ok) psx.vblank_begin();\n\t\t}\n",
+      "new": "\t\tif(psx_run_ok) vb_pend := 0b1; // T15: delivered below\n"
+    },
+    {
+      "id": "T15b",
+      "file": "Pocket/core.sflp",
+      "upstream_sha256": "9e1a4fe6aeee1aa7277464934a240fe9944e00221d257ea52a002d10ff0cc5f4",
+      "class": "B",
+      "why": "See T15.",
+      "old": "\t\t\tif(psx_run_ok) psx.vblank_end();\n",
+      "new": "\t\t\tif(psx_run_ok){\n\t\t\t\tif(vb_pend) vb_late := 0b1;\n\t\t\t\telse psx.vblank_end();\n\t\t\t}\n"
+    },
+    {
+      "id": "T15c",
+      "file": "Pocket/core.sflp",
+      "upstream_sha256": "9e1a4fe6aeee1aa7277464934a240fe9944e00221d257ea52a002d10ff0cc5f4",
+      "class": "B",
+      "why": "See T15.",
+      "old": "\tinstruct vga.vblank_begin par{\n",
+      "new": "\treg_wr vb_pend, vb_late, vb_end; // T15\n\tif(vb_pend & (^psx.gpu_drawing) & (^psx.sio_waiting) & (^psx.stop)){\n\t\tpsx.vblank_begin();\n\t\tvb_pend := 0b0;\n\t\tvb_late := 0b0;\n\t\tif(vb_late) vb_end := 0b1;\n\t}\n\tif(vb_end){\n\t\tpsx.vblank_end();\n\t\tvb_end := 0b0;\n\t}\n\tinstruct vga.vblank_begin par{\n"
+    },
+    {
+      "id": "T16",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "The author's debug stops: reading or writing an I/O address the core does not know stopped the whole machine for good. On the console such a read returns something harmless and the game goes on. Reads give 0, writes are ignored.",
+      "old": "\t\t\t\t\t\t\telse : halt(0x54);\n",
+      "new": "\t\t\t\t\t\t\telse : io_reg := 0x00000000; // T16\n"
+    },
+    {
+      "id": "T16b",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "The author's debug stops: reading or writing an I/O address the core does not know stopped the whole machine for good. On the console such a read returns something harmless and the game goes on. Reads give 0, writes are ignored.",
+      "old": "\t\t\t\t\t\telse : par{\n\t\t\t\t\t\t\tdbg_reg := cpu_A;\n\t\t\t\t\t\t\thalt(0x57);\n\t\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\t\telse : io_reg := 0x00000000; // T16\n"
+    },
+    {
+      "id": "T16c",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "The author's debug stops: reading or writing an I/O address the core does not know stopped the whole machine for good. On the console such a read returns something harmless and the game goes on. Reads give 0, writes are ignored.",
+      "old": "\t\t\t\t\t//\tcpu_A<7:4>==0x3 : ;//timer_3.io_set(cpu_A<3:0>, cpu_Dout<15:0>);\n\t\t\t\t\t\telse : halt(0x54);\n",
+      "new": "\t\t\t\t\t//\tcpu_A<7:4>==0x3 : ;//timer_3.io_set(cpu_A<3:0>, cpu_Dout<15:0>);\n\t\t\t\t\t\telse : ; // T16\n"
+    },
+    {
+      "id": "T16d",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "The author's debug stops: reading or writing an I/O address the core does not know stopped the whole machine for good. On the console such a read returns something harmless and the game goes on. Reads give 0, writes are ignored.",
+      "old": "\t\t\t\t\telse : par{\n\t\t\t\t\t\tdbg_reg := cpu_A;\n\t\t\t\t\t\thalt(0x55);\n\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\telse : ; // T16\n"
+    },
+    {
+      "id": "T17",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "An unknown disc command stopped the whole machine (code 0x38). The drive answers INT5 with \"invalid command\" (0x40). CdlReset (0x1C) is acknowledged.",
+      "old": "\t\t\t\telse : par{\ndbg_reg := 0x0000 || Irq_;\n\t\t\t\t\thalt(0x38);\n\t\t\t\t}\n",
+      "new": "\t\t\t\tIrq_==28 : ; // T17: CdlReset\n\t\t\t\telse : par{ // T17\ndbg_reg := 0x0000 || Irq_;\n\t\t\t\t\tSetResultSize(2);\n\t\t\t\t\tResult[0] := StatP | 0x01;\n\t\t\t\t\tResult[1] := 0x40;\n\t\t\t\t\tStat := 5;\n\t\t\t\t}\n"
+    },
+    {
+      "id": "T18",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "GP0 commands are decoded by their top three bits for the transfers; the mirrors (0xA1.. and 0xC1..) were taken for unknown one-word commands and their parameters and pixels for commands.",
+      "old": "\t\t\t(cmd==0x80) : any{ // move image",
+      "new": "\t\t\t(cmd<7:5>==0b100) : any{ // T18; move image"
+    },
+    {
+      "id": "T18b",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "GP0 commands are decoded by their top three bits for the transfers; the mirrors (0xA1.. and 0xC1..) were taken for unknown one-word commands and their parameters and pixels for commands.",
+      "old": "\t\t\t(cmd==0xA0) : any{ // WriteVRAM",
+      "new": "\t\t\t(cmd<7:5>==0b101) : any{ // T18; WriteVRAM"
+    },
+    {
+      "id": "T18c",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "GP0 commands are decoded by their top three bits for the transfers; the mirrors (0xA1.. and 0xC1..) were taken for unknown one-word commands and their parameters and pixels for commands.",
+      "old": "\t\t\t(cmd==0xC0) : any{ // ReadVRAM",
+      "new": "\t\t\t(cmd<7:5>==0b110) : any{ // T18; ReadVRAM"
+    },
+    {
+      "id": "T18d",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "A polyline ends at any word of the form 0x5xxx5xxx, not only 0x55555555, and may be of any length; the core stopped at the 15th word (0xA9).",
+      "old": "\t\t\t\tdin==0x55555555 : par{ // MonoPolyLine\n\t\t\t\t//\tgenerate draw_stg.do();\n\t\t\t\t\tBufferOffset := 0;\n\t\t\t\t}\n\t\t\t\telse : BufferOffset++;\n",
+      "new": "\t\t\t\t(BufferOffset!=0) & (din<31:28>==0x5) & (din<15:12>==0x5) : par{ // T18; MonoPolyLine\n\t\t\t\t//\tgenerate draw_stg.do();\n\t\t\t\t\tBufferOffset := 0;\n\t\t\t\t}\n\t\t\t\telse : if(BufferOffset!=14) BufferOffset++;\n"
+    },
+    {
+      "id": "T18e",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "A polyline ends at any word of the form 0x5xxx5xxx, not only 0x55555555, and may be of any length; the core stopped at the 15th word (0xA9).",
+      "old": "\t\t\t\tdin==0x55555555 : par{ // ShadedPolyLine\n\t\t\t\t//\tgenerate draw_stg.do();\n\t\t\t\t\tBufferOffset := 0;\n\t\t\t\t}\n\t\t\t\telse : BufferOffset++;\n",
+      "new": "\t\t\t\t(BufferOffset!=0) & (din<31:28>==0x5) & (din<15:12>==0x5) : par{ // T18; ShadedPolyLine\n\t\t\t\t//\tgenerate draw_stg.do();\n\t\t\t\t\tBufferOffset := 0;\n\t\t\t\t}\n\t\t\t\telse : if(BufferOffset!=14) BufferOffset++;\n"
+    },
+    {
+      "id": "T18f",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "Unknown GP1 commands and GPU information requests stopped the machine; the console ignores them.",
+      "old": "\t\t\t\telse : par{\ndbg_reg := 0x0000000 || din<3:0>;\n\t\t\t\t\thalt(0xA1);\n\t\t\t\t}\n",
+      "new": "\t\t\t\telse : ; // T18\n"
+    },
+    {
+      "id": "T18g",
+      "file": "GraphicProcessingUnit.sflp",
+      "upstream_sha256": "1b588f740cff5fcfa67c34d5917480c2300924364e4249338a5679b94e976efc",
+      "class": "B",
+      "why": "Unknown GP1 commands and GPU information requests stopped the machine; the console ignores them.",
+      "old": "\t\t\telse : halt(0xA2);\n",
+      "new": "\t\t\telse : ; // T18\n"
+    },
+    {
+      "id": "T19",
+      "file": "Timer.sflp",
+      "upstream_sha256": "35be9cefb4090a2ce0eeb9219bb12c80a3ecc834f6f47d705cbe8bacab79061d",
+      "class": "B",
+      "why": "The mode register's \"reached\" flags (bit 11 target, bit 12 0xFFFF) were never set, so a game that waits for one waits for ever; and the interrupt on overflow (bit 5) never came unless the one on target was on too.",
+      "old": "\t\t\tcount := 0;\n\n\t\t\tif((index==0)",
+      "new": "\t\t\tcount := 0;\n\t\t\tif(mode<3>) mode |= 0x0800; // T19\n\t\t\telse        mode |= 0x1000;\n\n\t\t\tif((index==0)"
+    },
+    {
+      "id": "T19b",
+      "file": "Timer.sflp",
+      "upstream_sha256": "35be9cefb4090a2ce0eeb9219bb12c80a3ecc834f6f47d705cbe8bacab79061d",
+      "class": "B",
+      "why": "See T19.",
+      "old": "\t\t\t\tif(mode<4>){ // RcIrqOnTarget\n",
+      "new": "\t\t\t\tif(mode<4> | (mode<5> & ^mode<3>)){ // RcIrqOnTarget; T19: or on overflow\n"
+    },
+    {
+      "id": "T20",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "Debug stops of the CPU: an interrupt or a system call taken while another one is served (a handler that enables interrupts again) stopped the machine.",
+      "old": "if(in_irq) halt(0x07);\nif(in_syscall) halt(0x08); // IRQ on SYSCALL\n",
+      "new": "// T20: no halt on a nested exception\n"
+    },
+    {
+      "id": "T20b",
+      "file": "R3000A.sflp",
+      "upstream_sha256": "c981681abcc9d403fd071dce62eddbedaac1c4d0fb8cc3af99b01102187a06de",
+      "class": "B",
+      "why": "Debug stops of the CPU: an interrupt or a system call taken while another one is served (a handler that enables interrupts again) stopped the machine.",
+      "old": "if(in_irq) halt(0x09);\nif(in_syscall) halt(0x0A);\n",
+      "new": "// T20\n"
+    },
+    {
+      "id": "T22",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A list without any primitive set the completion delay to 0, which counted down from 65536: about 2 ms for nothing.",
+      "old": "\t\t\tint_wait_count := trans_count;\n",
+      "new": "\t\t\tint_wait_count := trans_count | (15#0b0 || (trans_count==0)); // T22\n"
+    },
+    {
+      "id": "T23",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "GetlocP always answered 0: a game that waits for the drive to reach a place (streamed sound) waits for ever. It now gives track 1, index 1 and the position of the last sector read, from its header.",
+      "old": "\t\t\t\t\tpar(i=0;i<8;i++){\n\t\t\t\t\t\tResult[i] := 0;\n\t\t\t\t\t}\n",
+      "new": "\t\t\t\t\tsel lp_m<8>, lp_s<8>, lp_rm<8>, lp_rs<8>; // T23: BCD, relative = absolute - 2 s\n\t\t\t\t\tlp_m = Transfer_head[0];\n\t\t\t\t\tlp_s = Transfer_head[1];\n\t\t\t\t\talt{\n\t\t\t\t\t\tlp_s<3:1>!=0 : par{ lp_rs = lp_s - 2; lp_rm = lp_m; }\n\t\t\t\t\t\tlp_s<7:4>!=0 : par{ lp_rs = lp_s - 8; lp_rm = lp_m; }\n\t\t\t\t\t\telse : par{\n\t\t\t\t\t\t\tlp_rs = lp_s + 0x58;\n\t\t\t\t\t\t\tif(lp_m<3:0>==0) lp_rm = lp_m - 7;\n\t\t\t\t\t\t\telse lp_rm = lp_m - 1;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif((lp_m | lp_s)==0){\n\t\t\t\t\t\tpar(i=0;i<8;i++){\n\t\t\t\t\t\t\tResult[i] := 0;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\telse par{\n\t\t\t\t\t\tResult[0] := 0x01;\n\t\t\t\t\t\tResult[1] := 0x01;\n\t\t\t\t\t\tResult[2] := lp_rm;\n\t\t\t\t\t\tResult[3] := lp_rs;\n\t\t\t\t\t\tResult[4] := Transfer_head[2];\n\t\t\t\t\t\tResult[5] := lp_m;\n\t\t\t\t\t\tResult[6] := lp_s;\n\t\t\t\t\t\tResult[7] := Transfer_head[2];\n\t\t\t\t\t}\n"
+    },
+    {
+      "id": "T24",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\toutput int_waiting;\n",
+      "new": "\toutput int_waiting;\n\toutput yield; // T24\n"
+    },
+    {
+      "id": "T24b",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\tstage run_chain {\n",
+      "new": "\treg_wr yielding, empties<8>, yield_count<6>; // T24\n\tyield = yielding;\n\n\tstage run_chain {\n"
+    },
+    {
+      "id": "T24c",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\t\t\tif((next_addr!=0xFFFFFF) & (next_addr<20:2>!=0)) goto st_read;\n",
+      "new": "\t\t\tif((next_addr!=0xFFFFFF) & (next_addr<20:2>!=0)){\n\t\t\t\tif(block_size==0) empties++;\n\t\t\t\telse empties := 0;\n\t\t\t\tif((block_size==0) & /&empties){\n\t\t\t\t\tyielding := 0b1;\n\t\t\t\t\tgoto st_yield;\n\t\t\t\t}\n\t\t\t\telse goto st_read;\n\t\t\t}\n"
+    },
+    {
+      "id": "T24d",
+      "file": "DMA_GPU.sflp",
+      "upstream_sha256": "0a254d6d0e2d8f5c6751e0e87a56662fec49c5bbba600cc20ad6c9b734687f92",
+      "class": "B",
+      "why": "A drawing list whose last entry points to itself until the CPU adds more never ended: the CPU stands still while the list is read. After 256 entries in a row without a primitive the CPU now gets 64 clocks.",
+      "old": "\t\tstate st_trans if(wram_ack /*& ^gpu_busy*/){\n",
+      "new": "\t\tstate st_yield par{ // T24\n\t\t\tyield_count++;\n\t\t\tif(/&yield_count){\n\t\t\t\tyielding := 0b0;\n\t\t\t\tgoto st_read;\n\t\t\t}\n\t\t}\n\t\tstate st_trans if(wram_ack /*& ^gpu_busy*/){\n"
+    },
+    {
+      "id": "T25",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "XA audio (Pocket/xa/xa_audio.sv) was not played, and the filter was ignored. The audio bytes of a real-time audio sector that passes the filter go to the decoder as they are read; the sector raises no interrupt and leaves the data buffer alone. With XA on, the drive keeps real time (150 or 75 sectors a second) instead of reading as fast as it can.",
+      "old": "\tinput sw_cdrom_ctrl<2>;\n",
+      "new": "\tinput sw_cdrom_ctrl<2>;\n\n\t// T25: XA audio\n\toutput xa_coding<8>, xa_data<8>, xa_double, xa_muted;\n\toutput xa_ll<8>, xa_lr<8>, xa_rl<8>, xa_rr<8>;\n\tinstrout xa_start, xa_wr, xa_flush, xa_sec;\n\tinput xa_full, xa_due;\n\treg_wr xa_on, xa_lost;\n\tsel xa_audio, xa_play, xa_skip;\n\txa_audio = Transfer_head[6]<6> & Transfer_head[6]<2>; // real time, audio\n\txa_play = xa_audio & Mode<6> & (^Mode<3> | ((Transfer_head[4]==File) & (Transfer_head[5]==Channel)));\n\txa_skip = xa_play | (xa_audio & Mode<3>);\n\txa_coding = Transfer_head[7];\n\txa_data = file_data;\n\txa_double = Mode<7>;\n\txa_muted = Muted;\n\txa_ll = AttenuatorLeftToLeftT;\n\txa_lr = AttenuatorLeftToRightT;\n\txa_rl = AttenuatorRightToLeftT;\n\txa_rr = AttenuatorRightToRightT;\n"
+    },
+    {
+      "id": "T25b",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\tChannel := 1;\n",
+      "new": "\t\tChannel := 1;\n\t\tAttenuatorLeftToLeftT := 0x80; // T25\n\t\tAttenuatorRightToRightT := 0x80;\n"
+    },
+    {
+      "id": "T25c",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\tif(Reading){\n\t\t\tReading := 0b0;\n",
+      "new": "\t\tif(Reading){\n\t\t\tReading := 0b0;\n\t\t\txa_flush(); // T25\n\t\t\tif(xa_play) xa_lost := 0b1;\n"
+    },
+    {
+      "id": "T25d",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tif((SetSectorPlay[0]==Prev[0]) & (SetSectorPlay[1]==Prev[1]) & (SetSectorPlay[2]==Prev[2])){\n",
+      "new": "\t\t\txa_lost := 0b0; // T25: its audio was dropped, read it again\n\t\t\tif((SetSectorPlay[0]==Prev[0]) & (SetSectorPlay[1]==Prev[1]) & (SetSectorPlay[2]==Prev[2]) & ^xa_lost){\n"
+    },
+    {
+      "id": "T25e",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\treadtrack_transfer_index := -12;",
+      "new": "\t\t\txa_on := 0b0; // T25\n\t\t\treadtrack_transfer_index := -12;"
+    },
+    {
+      "id": "T25f",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tTransfer.write(readtrack_transfer_index, file_data);\n",
+      "new": "\t\t\tif(xa_on) xa_wr(); // T25\n\t\t\telse Transfer.write(readtrack_transfer_index, file_data);\n\t\t\tif((readtrack_transfer_index==11) & xa_play){\n\t\t\t\txa_start();\n\t\t\t\txa_on := 0b1;\n\t\t\t}\n\t\t\tif(readtrack_transfer_index==(12+2304-1)) xa_on := 0b0;\n"
+    },
+    {
+      "id": "T25g",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tif((Irq!=0) | (Stat!=0)){\n\t\t\t//\tCDREAD_INT(0x100);\n",
+      "new": "\t\t\tif((Irq!=0) | (Stat!=0) | (Mode<6> & (^xa_due | xa_full))){ // T25\n\t\t\t//\tCDREAD_INT(0x100);\n"
+    },
+    {
+      "id": "T25h",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tOCUP := 1;\n",
+      "new": "\t\t\tOCUP := 1;\n\t\t\txa_sec(); // T25\n"
+    },
+    {
+      "id": "T25i",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\telse{\n\t\t\t\tTransfer.read(6);\n\t\t\t\tgoto st5;\n\t\t\t}\n",
+      "new": "\t\t\telse goto st5; // T25\n"
+    },
+    {
+      "id": "T25j",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tReaded := 0b0;\n\t\t\tReadRescheduled",
+      "new": "\t\t\tif(^xa_skip) Readed := 0b0; // T25\n\t\t\tReadRescheduled"
+    },
+    {
+      "id": "T25k",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tif(Mode<7>) delay = 0x0037200; // double speed\n\t\t\telse        delay = 0x006E400 >> 1;\n",
+      "new": "\t\t\talt{\n\t\t\t\tMode<6> : delay = 0x0000100; // T25: xa_due keeps the time\n\t\t\t\tMode<7> : delay = 0x0037200; // double speed\n\t\t\t\telse : delay = 0x006E400 >> 1;\n\t\t\t}\n"
+    },
+    {
+      "id": "T25l",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T25.",
+      "old": "\t\t\tif((Mode<6>==0b0) | (Transfer.dout<2>==0b0)){\n",
+      "new": "\t\t\tif(^xa_skip){ // T25\n"
+    },
+    {
+      "id": "T26",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "The sound chip never raised its interrupt: the address register was ignored and a game that waits for it stopped. Every access to sound RAM (voices, transfers, reverb) is compared with it, and the position in the CD and voice capture buffers, which runs although nothing is captured. Status shows the transfer mode bits as the console does, and the half of the capture buffer.",
+      "old": "\toutput disp_env<24>;\n",
+      "new": "\toutput disp_env<24>;\n\n\t// T26: interrupt; T25: CD volume\n\tinstrin tick44; // 44.1 kHz\n\tinstrout interrupt_out;\n\toutput cd_vol_L<16>, cd_vol_R<16>, cd_on;\n\treg_wr cd_L<16>, cd_R<16>;\n\treg_wr irq_addr<16>, irq_check, irq_hit, capture<9>;\n\tcd_vol_L = cd_L;\n\tcd_vol_R = cd_R;\n\tcd_on = spuCtrl<0>;\n\tirq_check := (mem_read_req & ^mem_read_req_keep) | (mem_write_req & ^mem_write_req_keep);\n\tif(tick44) capture++;\n\tif(irq_check & (mem_A_reg<17:2>==irq_addr)) irq_hit := 0b1;\n\tif(irq_hit & ^io_set){\n\t\tirq_hit := 0b0;\n\t\tif(spuCtrl<6> & ^status<6>){\n\t\t\tstatus |= 0x0040;\n\t\t\tinterrupt_out();\n\t\t}\n\t}\n"
+    },
+    {
+      "id": "T26b",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\t\tstatus := \n\t\t\t\t0b000000 ||\n\t\t\t\t0b0 || // <9>\n\t\t\t\t(2#(io_Din<5:4>==0b11)) || // <8:7>\n\t\t\t\t(io_Din<6>&status<6>) || // <6>\n\t\t\t\t(io_Din<5:4>==0b11) || // <5>\n\t\t\t\t(io_Din<5:4>!=0) || // <4>\n\t\t\t\tio_Din<3:0>; // <3:0>\n",
+      "new": "\t\t\tstatus := // T26\n\t\t\t\t0b000000 ||\n\t\t\t\t(io_Din<5:4>==0b11) || // <9> DMA read\n\t\t\t\t(io_Din<5:4>==0b10) || // <8> DMA write\n\t\t\t\tio_Din<5> || // <7>\n\t\t\t\t(io_Din<6>&status<6>) || // <6>\n\t\t\t\tio_Din<5:0>; // <5:0>\n"
+    },
+    {
+      "id": "T26c",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\tio_A==0x1DAC : ; // SPU status\n",
+      "new": "\t\tio_A==0x1DA4 : irq_addr := io_Din; // T26\n\t\tio_A==0x1DAC : ; // SPU status\n"
+    },
+    {
+      "id": "T26d",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\tio_A==0x1DB0 : ; // CD Volume Left/Right ?\n\t\tio_A==0x1DB2 : ; // CD Volume Left/Right ?\n",
+      "new": "\t\tio_A==0x1DB0 : cd_L := io_Din; // T25\n\t\tio_A==0x1DB2 : cd_R := io_Din;\n"
+    },
+    {
+      "id": "T26e",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\tio_A==0x1DA6 : par{\n\t\t\tio_Dout = spuAddr<18:3>;",
+      "new": "\t\tio_A==0x1DA4 : par{ // T26\n\t\t\tio_Dout = irq_addr;\n\t\t}\n\t\tio_A==0x1DA6 : par{\n\t\t\tio_Dout = spuAddr<18:3>;"
+    },
+    {
+      "id": "T26f",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\t\tio_Dout = status;\n",
+      "new": "\t\t\tio_Dout = status | (0b0000 || capture<8> || 11#0b0); // T26\n"
+    },
+    {
+      "id": "T26g",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\tio_A==0x1DB0 : par{ // CD Audio Input Volume Left\n\t\t\tio_Dout = 0x0000;\n",
+      "new": "\t\tio_A==0x1DB0 : par{ // CD Audio Input Volume Left\n\t\t\tio_Dout = cd_L; // T25\n"
+    },
+    {
+      "id": "T26h",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "See T26.",
+      "old": "\t\tio_A==0x1DB2 : par{ // CD Audio Input Volume Right\n\t\t\tio_Dout = 0x0000;\n",
+      "new": "\t\tio_A==0x1DB2 : par{ // CD Audio Input Volume Right\n\t\t\tio_Dout = cd_R; // T25\n"
+    },
+    {
+      "id": "T27",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Connects the XA decoder and the sound chip's interrupt (T25, T26).",
+      "old": "%i \"CDROM_controller.h\"\n",
+      "new": "%i \"CDROM_controller.h\"\n%i \"xa_audio.h\"\n"
+    },
+    {
+      "id": "T27b",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T27.",
+      "old": "\tCDROM_controller cdr;\n",
+      "new": "\tCDROM_controller cdr;\n\n\txa_audio xa; // T25\n\tif(run33) xa.run33();\n\tinstruct cdr.xa_start xa.start();\n\tinstruct cdr.xa_wr xa.wr(cdr.xa_data);\n\tinstruct cdr.xa_flush xa.flush();\n\tinstruct cdr.xa_sec xa.sec_start();\n\tcdr.xa_full = xa.full;\n\tcdr.xa_due = xa.sec_due;\n\txa.coding = cdr.xa_coding;\n\txa.sec_double = cdr.xa_double;\n\txa.muted = cdr.xa_muted;\n\txa.att_ll = cdr.xa_ll;\n\txa.att_lr = cdr.xa_lr;\n\txa.att_rl = cdr.xa_rl;\n\txa.att_rr = cdr.xa_rr;\n\txa.cd_on = spu.cd_on;\n\txa.vol_l = spu.cd_vol_L;\n\txa.vol_r = spu.cd_vol_R;\n\tinstruct xa.tick44 spu.tick44();\n\tinstruct spu.interrupt_out par{ // T26\n\t\tIREG |= 0x0200;\n\t}\n"
+    },
+    {
+      "id": "T27c",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "See T27.",
+      "old": "\t\tvoice_L = spu.voice_out_L;\n\t\tvoice_R = spu.voice_out_R;\n",
+      "new": "\t\tvoice_L = spu.voice_out_L + (21#xa.out_l); // T25\n\t\tvoice_R = spu.voice_out_R + (21#xa.out_r);\n"
+    },
+    {
+      "id": "T28",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "Room on the chip. FindCurTrack searched for the current track, but there is no track list (numtracks is never set, getTD always answers 00:02:00) and CurTrack only selects one of its equal answers. The three wait counters had 28 bits; the longest wait, 0x1F3920, needs 21.",
+      "old": "\tstage FindCurTrack {\n\t\treg current<24>;\n\t\tfirst_state st1;\n\t\tstate st1 par{\n\t\t\t// current = msf2sec(time);\n\t\t\tcurrent := time2sector(SetSectorPlay[0], SetSectorPlay[1], SetSectorPlay[2]).time2sector_ret;\n\t\t\tCurTrack := 1;\n\t\t\tgoto st2;\n\t\t}\n\t\tstate st2 par{\n\t\t\tif((CurTrack-ResultTN[1])<7>){ // CurTrack < ResultTN[1]\n\t\t\t\tgetTD(CurTrack+1);\n\t\t\t\tResultTD[2] := getTD_ret2;\n\t\t\t\tResultTD[1] := getTD_ret1;\n\t\t\t\tResultTD[0] := getTD_ret0;\n\t\t\t\tgoto st3;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t}\n\t\tstate st3 par{\n\t\t\ttime2sector(ResultTD[2], ResultTD[1], ResultTD[0]);\n\t\t\tif(((time2sector_ret - current) - 150)<23>==0b0){ // (sect - current) >= 150\n\t\t\t\tgoto st1;\n\t\t\t\tfinish;\n\t\t\t}\n\t\t\telse{\n\t\t\t\tCurTrack++;\n\t\t\t\tgoto st2;\n\t\t\t}\n\t\t}\n\t}\n\n",
+      "new": "\tstage FindCurTrack {\n\t\tfinish; // T28\n\t}\n\n"
+    },
+    {
+      "id": "T28b",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\treg int_wait_count<28>;\n",
+      "new": "\t\treg int_wait_count<21>; // T28\n"
+    },
+    {
+      "id": "T28b2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\t\tint_wait_count := int_wait_max;\n",
+      "new": "\t\t\tint_wait_count := int_wait_max<20:0>;\n"
+    },
+    {
+      "id": "T28c",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\treg play_int_wait_count<28>;\n",
+      "new": "\t\treg play_int_wait_count<21>; // T28\n"
+    },
+    {
+      "id": "T28c2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\t\tplay_int_wait_count := play_int_wait_max;\n",
+      "new": "\t\t\tplay_int_wait_count := play_int_wait_max<20:0>;\n"
+    },
+    {
+      "id": "T28d",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\treg read_int_wait_count<28>;\n",
+      "new": "\t\treg read_int_wait_count<21>; // T28\n"
+    },
+    {
+      "id": "T28d2",
+      "file": "CDROM_controller.sflp",
+      "upstream_sha256": "138dc52a5e26d312a09be6ac08bc3e92dd384cd86502ea6c4052654c4f550d0a",
+      "class": "B",
+      "why": "See T28.",
+      "old": "\t\t\tread_int_wait_count := read_int_wait_max;\n",
+      "new": "\t\t\tread_int_wait_count := read_int_wait_max<20:0>;\n"
+    },
+    {
+      "id": "T29",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "Capture buffers. The console writes the disc sound (before the CD volume) and voices 1 and 3 (after the envelope) to the first 4 KB of sound RAM, one sample each per 44.1 kHz tick. Games read them by DMA, which is also added here.",
+      "old": "\tif(tick44) capture++;\n",
+      "new": "\tif(tick44) capture++;\n\t// T29: capture buffers\n\tinput cd_cap_ch, cd_cap_data<16>;\n\tinstrin cd_cap, dma_read_req;\n\tinstrout cd_cap_ack;\n\toutput dma_dout<16>;\n\tdma_dout = mem_Dout;\n"
+    },
+    {
+      "id": "T29b",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "Capture buffers. The console writes the disc sound (before the CD volume) and voices 1 and 3 (after the envelope) to the first 4 KB of sound RAM, one sample each per 44.1 kHz tick. Games read them by DMA, which is also added here.",
+      "old": "\t\tio_write_wait.do | dma_write_wait.do | dsp_read_wait.do | dsp_write_wait.do : ;\n",
+      "new": "\t\tio_write_wait.do | dma_write_wait.do | dsp_read_wait.do | dsp_write_wait.do : ;\n\t\tcd_cap : par{ // T29\n\t\t\tmem_write_req(0b00000000 || cd_cap_ch || capture, cd_cap_data);\n\t\t\tgenerate io_write_wait.do();\n\t\t\tcd_cap_ack();\n\t\t}\n\t\tdsp.cap_req : par{\n\t\t\tmem_write_req(0b00000001 || dsp.cap_ch || capture, dsp.cap_data);\n\t\t\tgenerate io_write_wait.do();\n\t\t\tdsp.cap_ack();\n\t\t}\n\t\tdma_read_req : par{\n\t\t\tmem_read_req(spuAddr<18:1>);\n\t\t\tgenerate dma_write_wait.do();\n\t\t\tspuAddr += 2;\n\t\t}\n"
+    },
+    {
+      "id": "T29c",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "DMA from sound RAM to main RAM. It ended at once and moved nothing.",
+      "old": "\toutput A<21>;\n\tinstrout wram_read(A);\n",
+      "new": "\toutput A<21>;\n\tinstrout wram_read(A);\n\tinput to_ram, spu_Din<16>; // T29\n\toutput Wdata<32>;\n\tinstrout wram_write(A, Wdata), spu_dma_read_req;\n"
+    },
+    {
+      "id": "T29d",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "DMA from sound RAM to main RAM. It ended at once and moved nothing.",
+      "old": "\t\t\tif(/&wait_count) goto st3;\n",
+      "new": "\t\t\tif(/&wait_count){ if(to_ram) goto r1; else goto st3; } // T29\n"
+    },
+    {
+      "id": "T29e",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "DMA from sound RAM to main RAM. It ended at once and moved nothing.",
+      "old": "\t\tstate st3 if(wram_ack){\n",
+      "new": "\t\tstate r1 par{ // T29: two halfwords from sound RAM\n\t\t\tif(spu_dma_ack){\n\t\t\t\tDin_reg := Din_reg<15:0> || spu_Din;\n\t\t\t\tdma_count++;\n\t\t\t\tif(dma_count<0>) goto r2;\n\t\t\t}\n\t\t\telse spu_dma_read_req();\n\t\t}\n\t\tstate r2 if(wram_ack){\n\t\t\twram_write(madr, Din_reg<15:0> || Din_reg<31:16>);\n\t\t\tmadr += 4;\n\t\t\tif(dma_count==dma_size) goto r3;\n\t\t\telse goto r1;\n\t\t}\n\t\tstate r3 if(wram_ack) goto st6;\n\t\tstate st3 if(wram_ack){\n"
+    },
+    {
+      "id": "T29f",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Starts the sound DMA in both directions (replaces T21, which only ended the read) and connects the capture buffers.",
+      "old": "\t\t\t\t\t\tif(DmaDPCR<19> & (cpu_Dout==0x01000201)){",
+      "new": "\t\t\t\t\t\tif(DmaDPCR<19> & ((cpu_Dout==0x01000201) | (cpu_Dout==0x01000200))){"
+    },
+    {
+      "id": "T29g",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Starts the sound DMA in both directions (replaces T21, which only ended the read) and connects the capture buffers.",
+      "old": "\tinstruct dma_SPU.spu_dma_write_req spu.dma_write_req(dma_SPU.Dout);\n",
+      "new": "\tinstruct dma_SPU.spu_dma_write_req spu.dma_write_req(dma_SPU.Dout);\n\tdma_SPU.to_ram = ^DmaCHCR_4<0>; // T29\n\tdma_SPU.spu_Din = spu.dma_dout;\n\tinstruct dma_SPU.spu_dma_read_req spu.dma_read_req();\n\tinstruct dma_SPU.wram_write par{\n\t\tWRAM_WRITE(dma_SPU.A, 96#0b0 || dma_SPU.Wdata, 4);\n\t\tdcache.clear(dma_SPU.A);\n\t}\n"
+    },
+    {
+      "id": "T29h",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "B",
+      "why": "Starts the sound DMA in both directions (replaces T21, which only ended the read) and connects the capture buffers.",
+      "old": "\tinstruct xa.tick44 spu.tick44();\n",
+      "new": "\tinstruct xa.tick44 spu.tick44();\n\tinstruct xa.cap_req spu.cd_cap(); // T29\n\tspu.cd_cap_ch = xa.cap_ch;\n\tspu.cd_cap_data = xa.cap_data;\n\tinstruct spu.cd_cap_ack xa.cap_ack();\n"
+    },
+    {
+      "id": "T30",
+      "file": "SoundProcessingUnit.sflp",
+      "upstream_sha256": "cb0b54aa813b817ba25e840088e1faa9c2ceda38e64b4388f91131d3f6bb1ae5",
+      "class": "B",
+      "why": "A request that the memory did not take in its first clock was repeated with address 0 and data 0. Upstream has a memory of its own for the sound chip; here the SDRAM is shared, so voices read wrong data and transfers were lost whenever it was busy.",
+      "old": "\tif(mem_read_req | mem_write_req){\n\t\tmem_A_reg := mem_A;\n\t\tmem_Din_reg := mem_Din;\n\t}\n\telse{\n",
+      "new": "\tif((mem_read_req | mem_write_req) & ^mem_read_req_keep & ^mem_write_req_keep){ // T30\n\t\tmem_A_reg := mem_A;\n\t\tmem_Din_reg := mem_Din;\n\t}\n\telse{\n"
+    },
+    {
+      "id": "T31",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "The DMA to sound RAM did not wait for the second halfword of a word to be taken before it offered the next one, so a halfword was lost when the memory was busy.",
+      "old": "\t\tstate st4 par{\n",
+      "new": "\t\tstate st4 if(^spu_dma_write_keep){ // T31\n"
+    },
+    {
+      "id": "T31b",
+      "file": "DMA_SPU.sflp",
+      "upstream_sha256": "f97e675317f0c6a61e557cce45c8523c74aae6f261919b3e3813bc6bf76a8c8a",
+      "class": "B",
+      "why": "The DMA to sound RAM did not wait for the second halfword of a word to be taken before it offered the next one, so a halfword was lost when the memory was busy.",
+      "old": "\t\tstate st6 par{\n",
+      "new": "\t\tstate st6 if(^spu_dma_write_keep){ // T31\n"
     }
   ],
   "options": [
@@ -824,6 +1418,46 @@
       "why": "instruction cache 16k instead of 4 KB (sim BAM2 with the data cache: instruction fetch waits are 31 % of the clocks)",
       "old": "\t\t\treg_wr ca<8>;\n\t\t\ttag_write(ca, 9#0b0);\n",
       "new": "\t\t\treg_wr ca<10>;\n\t\t\ttag_write(ca, 7#0b0);\n"
+    },
+    {
+      "option": "cpu-during-draw",
+      "id": "O-CD1",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "D",
+      "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. It now runs while a primitive is drawn. The GPU DMA is parked by gpu_busy then, so the RAM port has one user.",
+      "old": "\t\t(dma_GPU.running /*& (gpu.ref_dma_direction!=0b00) & ^gpu.drawing*/) |\n\t\t(/*(gpu.ref_dma_direction==0b00) &*/ gpu.drawing) | gpu.vram_busy |\n",
+      "new": "\t\t(dma_GPU.running & ^gpu.drawing & ^dma_GPU.yield) | gpu.vram_busy | // cpu-during-draw\n"
+    },
+    {
+      "option": "cpu-during-draw",
+      "id": "O-CD2",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "D",
+      "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. The GPU DMA goes on only when no other user of the RAM port is active; a CPU access held by gpu_hold is not one (it waits for this DMA).",
+      "old": "\tdma_GPU.gpu_busy = gpu.busy | (gpu.halt_code!=0);\n",
+      "new": "\tsel gpu_hold, ram_in_use; // cpu-during-draw\n\t// CPU accesses to GP0, GP1 and the GPU's DMA registers wait for the GPU and its DMA; status reads do not\n\tgpu_hold = map_io & (dma_GPU.running | gpu.busy) & (\n\t\t(cpu_write.do & ((cpu_A<15:3>==0b0001100000010) | (cpu_A<15:4>==0x10A))) |\n\t\t(cpu_read.do & (cpu_A<15:0>==0x1810)));\n\tram_in_use = ((cpu_write.do | cpu_read.do) & ^gpu_hold) | ir_cache_read.do | dc_read.do |\n\t\tread_wram_wait.do | read_bios_wait.do | write_wram_wait.do |\n\t\tdma_CDR.running | dma_SPU.running | dma_OTC.running | mdec.running;\n\tdma_GPU.gpu_busy = gpu.busy | (gpu.halt_code!=0) | ram_in_use;\n"
+    },
+    {
+      "option": "cpu-during-draw",
+      "id": "O-CD3",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "D",
+      "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. Hold (see O-CD2).",
+      "old": "\tstage cpu_read {\n\t\tpar{\n",
+      "new": "\tstage cpu_read {\n\t\tif(gpu_hold); // cpu-during-draw\n\t\telse par{\n"
+    },
+    {
+      "option": "cpu-during-draw",
+      "id": "O-CD4",
+      "file": "PlayStation_core.sflp",
+      "upstream_sha256": "8a6fe77407279afc53bd28eaad3d4146b0ea2bdcf647d0d5e4beb1d7cf4c5b01",
+      "class": "D",
+      "why": "cpu-during-draw (needs dcache): the CPU ran only while the GPU and its DMA were idle; on the console both work at once. Hold (see O-CD2).",
+      "old": "\tstage cpu_write {\n\t\tpar{\n",
+      "new": "\tstage cpu_write {\n\t\tif(gpu_hold); // cpu-during-draw\n\t\telse par{\n"
     }
   ],
   "generated_files": [
@@ -838,6 +1472,10 @@
     {
       "file": "rtl/pocket_top_shims.v",
       "content": "// Q-L1-14: port-name shims between sflc-generated instances and the replacement modules.\n// sram_ctrl_sfl.ack is a level \"idle\" (core.sflp issues a command only while sram.ack\n// is 1 and treats ack as completion); Pocket/rtl/sram_ctrl.sv exposes busy and a pulse.\nmodule sram_ctrl_sfl (p_reset, m_clock, adrs, din, read, write, dout, ack,\n                      OEn, WEn, UBn, LBn, DEn, ADDR, Din, Dout);\n  input p_reset, m_clock;\n  input [16:0] adrs; input [15:0] din; input read, write;\n  output [15:0] dout; output ack;\n  output OEn, WEn, UBn, LBn, DEn; output [16:0] ADDR; output [15:0] Din;\n  input [15:0] Dout;\n  wire busy;\n  sram_ctrl u (.clk(m_clock), .rst(p_reset), .rd_req(read), .wr_req(write), .adrs(adrs),\n               .wdata(din), .ack(), .dout(dout), .busy(busy), .OEn(OEn), .WEn(WEn),\n               .UBn(UBn), .LBn(LBn), .DEn(DEn), .ADDR(ADDR), .Din(Din), .Dout(Dout));\n  assign ack = ~busy;\nendmodule\n\nmodule ram_320x240x15_dp_sfl (p_reset, m_clock, wadrs, wdata, radrs, dout, write, read);\n  input p_reset, m_clock;\n  input [16:0] wadrs, radrs; input [14:0] wdata; input write, read;\n  output [14:0] dout;\n  ram_320x240x15_dp u (.clk(m_clock), .wr_en(write), .wr_adrs(wadrs), .wr_data(wdata),\n                       .rd_en(read), .rd_adrs(radrs), .dout(dout));\nendmodule\n"
+    },
+    {
+      "file": "sfl/xa_audio.h",
+      "content": "// Interface of Pocket/xa/xa_audio.sv\ndeclare xa_audio\n{\n\tinstrin run33;\n\tinstrin start, wr, flush, sec_start;\n\tinput coding<8>, wdata<8>, sec_double;\n\tinstr_arg wr(wdata);\n\toutput full, sec_due;\n\tinput muted, cd_on;\n\tinput att_ll<8>, att_lr<8>, att_rl<8>, att_rr<8>;\n\tinput vol_l<16>, vol_r<16>;\n\toutput out_l<16>, out_r<16>;\n\tinstrout tick44;\n\tinstrout cap_req;\n\toutput cap_ch, cap_data<16>;\n\tinstrin cap_ack;\n}\n"
     }
   ],
   "copied_inputs": [
